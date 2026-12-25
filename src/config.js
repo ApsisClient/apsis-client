@@ -10,7 +10,7 @@ module.exports = {
   },
   friends: {
     // Supabase → Project Settings → API. Empty = the Friends tab runs in offline demo mode.
-    supabaseUrl: '',      // https://abcdefghijkl.supabase.co
+    supabaseUrl: 'https://ejwvvghpfvxctcjquqza.supabase.co',      // https://abcdefghijkl.supabase.co
     supabaseAnonKey: 'sb_publishable_DI3xETLDnkLJG5LuxpfHwQ_fo-UHqcy',  // the public "anon" (eyJ…) or "publishable" (sb_publishable_…) key
   },
 };
