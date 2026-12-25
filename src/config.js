@@ -4,9 +4,9 @@ module.exports = {
   updates: {
     // The GitHub repository whose Releases hold the downloads, as "owner/name". Empty = updater off.
     // `npm run release:setup -- owner/name` fills in both values.
-    repo: '',
+    repo: 'ApsisClient/apsis-client-releases',
     // Checks the signature on latest.json. The matching private key stays in your macOS Keychain.
-    publicKey: '',
+    publicKey: 'MCowBQYDK2VwAyEAIFH5FhTcO9uNFIEHqrKErw6ADczEADpB1v7g7J4OVbE=',
   },
   friends: {
     // Supabase → Project Settings → API. Empty = the Friends tab runs in offline demo mode.
