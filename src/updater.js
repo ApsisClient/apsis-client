@@ -137,7 +137,8 @@ kill -0 "$pid" 2>/dev/null && exit 1
 rm -rf "$old"
 mv "$app" "$old" || exit 1
 if ditto "$new" "$app"; then rm -rf "$old"; else rm -rf "$app"; mv "$old" "$app"; fi
-[ "$relaunch" = 1 ] && open "$app"
+# macOS can refuse to open an app the moment after it was replaced: try again for a few seconds.
+[ "$relaunch" = 1 ] && for i in 1 2 3 4 5; do sleep 1; open "$app" && break; done
 rm -rf "$(dirname "$new")"
 `;
     spawn('/bin/sh', ['-c', script, 'apsis-update', String(this.o.pid), app, fresh, this.o.relaunch ? '1' : '0'], { detached: true, stdio: 'ignore' }).unref();
