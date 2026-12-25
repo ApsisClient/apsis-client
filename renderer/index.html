@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: data: https://*.scdn.co https://*.spotifycdn.com https://textures.minecraft.net https://cdn.modrinth.com;" />
+  <title>Apsis Client</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="drag-strip"></div>
+      <div class="brand">
+        <img class="brand-mark" src="logo.png" alt="" />
+        <div>
+          <div class="brand-name">APSIS</div>
+          <div class="brand-sub">Client</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="play"><span data-icon="rocket"></span>Play</button>
+        <button class="nav-item" data-view="mods"><span data-icon="puzzle"></span>Mods</button>
+        <button class="nav-item" data-view="versions"><span data-icon="layers"></span>Versions</button>
+        <button class="nav-item" data-view="friends"><span data-icon="users"></span>Friends<span class="nav-count" id="friendsBadge" hidden></span></button>
+        <button class="nav-item" data-view="music"><span data-icon="music"></span>Music</button>
+        <button class="nav-item" data-view="settings"><span data-icon="settings"></span>Settings</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="account-chip" id="accountChip"></button>
+        <div class="mini-player" id="miniPlayer" hidden>
+          <img class="mini-art" id="miniArt" alt="" />
+          <div class="mini-meta">
+            <div class="mini-title" id="miniTitle"></div>
+            <div class="mini-artist" id="miniArtist"></div>
+          </div>
+          <div class="bars" id="miniBars"><span></span><span></span><span></span></div>
+        </div>
+        <button class="hud-toggle" id="hudToggle">
+          <span data-icon="hud"></span>
+          <span class="hud-label">Mini-HUD</span>
+          <kbd>⌘⇧M</kbd>
+          <span class="switch" id="hudSwitch"></span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="drag-strip"></div>
+
+      <!-- Play -->
+      <section class="view active" id="view-play">
+        <header class="view-head">
+          <div>
+            <h1>Play</h1>
+            <p class="sub" id="playSub">Your profiles. Any Minecraft version, vanilla or modded.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn primary" id="newProfile"><span data-icon="plus"></span>New profile</button>
+          </div>
+        </header>
+
+        <div class="banner" id="updateBanner" hidden>
+          <div><strong id="updateTitle"></strong> <span id="updateText"></span></div>
+          <button class="btn primary" id="updateInstall">Update now</button>
+        </div>
+
+        <div class="banner" id="signinBanner" hidden>
+          <div id="signinBannerText"><strong>Sign in to play.</strong> Minecraft needs your Microsoft account. Your sign-in is stored encrypted by your system's keychain, and Apsis keeps it fresh in the background, so you only sign in once.</div>
+          <button class="btn" id="bannerUnlock" hidden>Unlock</button>
+          <button class="btn primary" id="bannerSignin">Sign in with Microsoft</button>
+        </div>
+
+        <h2 class="section-title">Pinned</h2>
+        <div class="pinned-grid" id="pinnedGrid"></div>
+
+        <div class="section-row">
+          <h2 class="section-title">All profiles</h2>
+        </div>
+        <div class="profile-list" id="profileList"></div>
+      </section>
+
+      <!-- Versions -->
+      <section class="view" id="view-versions">
+        <header class="view-head">
+          <div>
+            <h1>Versions</h1>
+            <p class="sub" id="versionsSub">Every version in Mojang's official manifest.</p>
+          </div>
+        </header>
+        <div class="toolbar">
+          <input class="search" id="versionSearch" placeholder="Search versions (e.g. 1.8.9, 26.4, 24w14a)" spellcheck="false" />
+          <div class="chips" id="versionChips">
+            <button class="chip active" data-type="release">Releases</button>
+            <button class="chip" data-type="snapshot">Snapshots</button>
+            <button class="chip" data-type="old_beta">Beta</button>
+            <button class="chip" data-type="old_alpha">Alpha</button>
+            <button class="chip" data-type="installed">Installed</button>
+          </div>
+        </div>
+        <div class="version-list" id="versionList"></div>
+      </section>
+
+      <!-- Mods -->
+      <section class="view" id="view-mods">
+        <header class="view-head">
+          <div>
+            <h1>Mods</h1>
+            <p class="sub">Apsis modules, Modrinth mods and every jar in a profile's mods folder.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="modsLunar"><span data-icon="download"></span>Import Mods from Lunar Client</button>
+          </div>
+        </header>
+        <div class="toolbar mods-toolbar">
+          <label class="select-wrap"><span class="muted small">Profile</span><select class="select" id="modsProfile"></select></label>
+          <div class="chips" id="modsTabs">
+            <button class="chip active" data-mtab="apsis">Apsis modules</button>
+            <button class="chip" data-mtab="browse">Browse Modrinth</button>
+            <button class="chip" data-mtab="installed">Installed <span class="count" id="modsCount"></span></button>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn small" id="modsFolder"><span data-icon="folder"></span>Mods folder</button>
+        </div>
+        <p class="mods-note" id="modsNote" hidden></p>
+        <div class="mtab" id="mtab-apsis">
+          <input class="search" id="moduleFilter" placeholder="Filter modules (e.g. keystrokes, glass, weather)" spellcheck="false" />
+          <div id="moduleGroups"></div>
+        </div>
+        <div class="mtab" id="mtab-browse" hidden>
+          <input class="search" id="mbSearch" placeholder="Search Modrinth" spellcheck="false" />
+          <div class="mod-results mods-grid" id="mbResults"></div>
+        </div>
+        <div class="mtab" id="mtab-installed" hidden>
+          <div class="mods-grid" id="mInstalled"></div>
+        </div>
+      </section>
+
+      <!-- Music: Spotify Control Panel -->
+      <section class="view" id="view-friends">
+        <header class="view-head">
+          <div>
+            <h1>Friends</h1>
+            <p class="sub" id="friendsSub">See who's online and message them, here and in game.</p>
+          </div>
+          <div class="head-actions" id="friendsMe" hidden>
+            <button class="btn" id="friendsCode" title="Click to copy your friend code"></button>
+            <button class="btn" id="friendsRename">Change username</button>
+          </div>
+        </header>
+        <p class="mods-note" id="friendsNote" hidden></p>
+        <form class="friends-setup" id="friendsSetup" hidden>
+          <h3>Pick your Apsis username</h3>
+          <p class="muted">Friends find you by this name or by your friend code. 3 to 16 letters, numbers or underscores.</p>
+          <div class="field-row">
+            <input id="friendsName" maxlength="16" spellcheck="false" placeholder="Username" aria-label="Username" />
+            <button class="btn primary">Save</button>
+            <button class="btn" type="button" id="friendsNameCancel" hidden>Cancel</button>
+          </div>
+          <p class="muted small">Your account is stored only on this computer. Resetting Apsis or losing its data means starting with a new one.</p>
+          <p class="error" id="friendsNameError" hidden></p>
+        </form>
+        <div class="friends" id="friendsMain" hidden>
+          <div class="friends-side">
+            <form class="field-row" id="friendsAdd">
+              <input id="friendsHandle" maxlength="40" spellcheck="false" placeholder="Username or friend code" aria-label="Username or friend code" />
+              <button class="btn">Add</button>
+            </form>
+            <div id="friendsList"></div>
+            <label class="toggle-row"><input type="checkbox" id="friendsHideServer" /> <span>Hide which server I'm on <small class="muted">(friends see "Multiplayer")</small></span></label>
+          </div>
+          <div class="friends-chat">
+            <div class="empty" id="chatEmpty">Pick a friend to start chatting.</div>
+            <div id="chatPane" hidden>
+              <div class="chat-head">
+                <div class="chat-who"><b id="chatName"></b><small class="muted" id="chatStatus"></small></div>
+                <button class="btn small danger" id="chatRemove">Remove friend</button>
+              </div>
+              <div class="chat-log" id="chatLog" role="log" aria-live="polite"></div>
+              <form class="field-row" id="chatForm">
+                <input id="chatInput" maxlength="500" autocomplete="off" aria-label="Message" />
+                <button class="btn primary">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-music">
+        <header class="view-head">
+          <div>
+            <h1>Spotify</h1>
+            <p class="sub" id="musicSub">Spotify, controlled through the Web API.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="openSpotify"><span data-icon="external"></span>Open Spotify</button>
+          </div>
+        </header>
+
+        <div class="connect-card" id="connectCard" hidden>
+          <div class="connect-copy">
+            <h3>Connect Spotify</h3>
+            <p id="connectText"></p>
+          </div>
+          <button class="btn spotify" id="connectBtn">Sign in with Spotify</button>
+        </div>
+
+        <div id="musicMain" hidden>
+          <div class="music-bar">
+            <div class="segmented music-tabs" id="musicTabs">
+              <button data-tab="home" class="active">Home</button>
+              <button data-tab="liked">Liked Songs</button>
+              <button data-tab="search">Search</button>
+            </div>
+            <div class="search-wrap">
+              <span data-icon="search"></span>
+              <input class="search" id="musicSearch" type="search" placeholder="Search songs, artists, albums, playlists" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <div class="reauth" id="reauthCard" hidden>
+            <span>Liked Songs needs one more Spotify permission (read your library). Sign in again to allow it.</span>
+            <button class="btn spotify small" id="reauthBtn">Sign in again</button>
+          </div>
+
+          <!-- Home -->
+          <div class="music-pane" data-pane="home">
+            <div class="now-card" id="nowCard">
+              <div class="now-backdrop" id="nowBackdrop"></div>
+              <img class="now-art" id="nowArt" alt="" />
+              <div class="now-body">
+                <div class="now-device"><span data-icon="device"></span><span id="nowDevice">—</span></div>
+                <div class="now-title" id="nowTitle">Nothing playing</div>
+                <div class="now-artist" id="nowArtist">Start something in Spotify</div>
+                <div class="now-album" id="nowAlbum"></div>
+                <div class="shortcut-hint"><kbd>⌘⇧←</kbd><kbd>⌘⇧Space</kbd><kbd>⌘⇧→</kbd> work in-game too</div>
+                <div class="free-mode" id="freeMode" hidden>
+                  <div class="bars big" id="freeBars"><span></span><span></span><span></span><span></span><span></span></div>
+                  <div class="free-copy">Spotify Free account: the Web API only lets Premium accounts control playback, so this shows what's playing instead.</div>
+                  <button class="btn spotify" id="freeOpen">Open Spotify</button>
+                </div>
+              </div>
+            </div>
+            <div class="section-row" id="playlistHead">
+              <h2 class="section-title">Your playlists</h2>
+              <button class="btn small" id="refreshPlaylists" title="Refresh"><span data-icon="refresh"></span></button>
+            </div>
+            <div class="playlist-grid" id="playlistGrid"></div>
+          </div>
+
+          <!-- Liked Songs -->
+          <div class="music-pane" data-pane="liked" hidden>
+            <div class="section-row">
+              <h2 class="section-title" id="likedTitle">Liked Songs</h2>
+              <button class="btn small" id="refreshLiked" title="Refresh"><span data-icon="refresh"></span></button>
+            </div>
+            <div class="track-list" id="likedList"></div>
+            <div class="list-foot" id="likedFoot"></div>
+          </div>
+
+          <!-- Search -->
+          <div class="music-pane" data-pane="search" hidden>
+            <div id="searchResults"><div class="empty">Type to search Spotify.</div></div>
+          </div>
+        </div>
+
+        <!-- Persistent player -->
+        <div class="player-bar" id="playerBar" hidden>
+          <div class="pb-track">
+            <img class="pb-art" id="pbArt" alt="" />
+            <div class="pb-meta">
+              <div class="pb-title" id="pbTitle">Nothing playing</div>
+              <div class="pb-artist" id="pbArtist"></div>
+            </div>
+          </div>
+          <div class="pb-center">
+            <div class="pb-controls" id="nowControls">
+              <button class="icon-btn" data-cmd="shuffle" id="shuffleBtn" title="Shuffle"><span data-icon="shuffle"></span></button>
+              <button class="icon-btn" data-cmd="previous" title="Previous (⌘⇧←)"><span data-icon="prev"></span></button>
+              <button class="icon-btn big" data-cmd="toggle" id="playBtn" title="Play/Pause (⌘⇧Space)"><span data-icon="play"></span></button>
+              <button class="icon-btn" data-cmd="next" title="Next (⌘⇧→)"><span data-icon="next"></span></button>
+              <button class="icon-btn" data-cmd="repeat" id="repeatBtn" title="Repeat: off"><span data-icon="repeat"></span></button>
+            </div>
+            <div class="now-progress">
+              <span class="mono time" id="nowPos">0:00</span>
+              <div class="progress seekable" id="nowBar"><i id="nowFill"></i></div>
+              <span class="mono time" id="nowDur">0:00</span>
+            </div>
+          </div>
+          <div class="pb-volume" id="volumeWrap" title="Volume">
+            <span data-icon="volume" id="volIcon"></span>
+            <input type="range" id="volume" min="0" max="100" step="1" value="50" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="view" id="view-settings">
+        <header class="view-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="sub">Accounts, shortcuts and runtimes.</p>
+          </div>
+        </header>
+
+        <div class="settings-card">
+          <h3>Microsoft account</h3>
+          <div class="account-list" id="accountList"></div>
+          <div class="field-row account-row">
+            <p class="muted">Signs in with Microsoft → Xbox Live → Minecraft services. Refresh tokens are encrypted with a key kept in the macOS Keychain.</p>
+            <div class="spacer"></div>
+            <button class="btn primary" id="msLogin">Add account</button>
+          </div>
+          <details class="advanced">
+            <summary>Advanced: use my own Azure app</summary>
+            <label class="field">
+              <span>Azure application (client) ID. Leave this empty to use the default. Only fill it in if Mojang has approved your app for Minecraft.</span>
+              <div class="field-row">
+                <input id="msClientInput" class="mono" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000" />
+                <button class="btn" id="saveMsClient">Save</button>
+              </div>
+            </label>
+          </details>
+          <p class="error" id="accountError" hidden></p>
+        </div>
+
+        <div class="settings-card">
+          <h3>Spotify</h3>
+          <label class="field">
+            <span>Client ID</span>
+            <div class="field-row">
+              <input id="clientIdInput" class="mono" spellcheck="false" placeholder="Paste the Client ID from developer.spotify.com" />
+              <button class="btn" id="saveClientId">Save</button>
+            </div>
+          </label>
+          <div class="field">
+            <span>Redirect URI (add this exactly in your Spotify app's settings)</span>
+            <code class="mono copy" id="redirectUri" title="Click to copy"></code>
+          </div>
+          <div class="field-row account-row">
+            <div id="spotifyAccountInfo" class="muted">Not signed in.</div>
+            <div class="spacer"></div>
+            <button class="btn spotify" id="settingsLogin">Sign in</button>
+            <button class="btn" id="settingsLogout" hidden>Sign out</button>
+          </div>
+          <p class="error" id="settingsError" hidden></p>
+        </div>
+
+        <div class="settings-card" id="discordCard">
+          <h3>Discord</h3>
+          <div class="field-row account-row">
+            <span class="status-dot" id="discordDot"></span>
+            <div id="discordStatus" class="muted">Not connected.</div>
+            <div class="spacer"></div>
+          </div>
+          <p class="muted discord-activity" id="discordActivity" hidden></p>
+          <label class="toggle-row"><input type="checkbox" id="discordPresence" /> <span>Enable Discord Rich Presence <small class="muted">(shows "Browsing Apsis Client", "Playing Singleplayer (1.21.11)" or "Playing on &lt;server&gt;" on your Discord profile)</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="discordHideServer" /> <span>Hide the server address <small class="muted">(shows "Playing Multiplayer" instead)</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="discordSpotify" /> <span>Add the Spotify song that's playing as a second line</span></label>
+          <label class="field">
+            <span>Discord application ID <small class="muted" id="discordIdHint"></small></span>
+            <div class="field-row">
+              <input id="discordIdInput" class="mono" spellcheck="false" placeholder="e.g. 1234567890123456789" />
+              <button class="btn" id="saveDiscordId">Save</button>
+            </div>
+          </label>
+          <details class="advanced" id="discordHelp">
+            <summary>How to get an application ID (2 minutes)</summary>
+            <ol class="help-steps">
+              <li>Open the <a href="#" id="discordPortal">Discord Developer Portal</a> and click <b>New Application</b>. Name it <b>Apsis Client</b> (Discord shows this name after "Playing").</li>
+              <li>Copy the <b>Application ID</b> from General Information and paste it above.</li>
+              <li>Optional: under Rich Presence → Art Assets, upload the Apsis logo with the name <code>apsis</code> to show it on your profile.</li>
+              <li>For voice controls: under OAuth2, turn on <b>Public Client</b> and add the redirect <code class="mono copy" id="discordRedirect" title="Click to copy"></code>.</li>
+            </ol>
+          </details>
+          <div class="field-row account-row">
+            <div class="muted" id="discordVoiceInfo">Voice controls (Mute, Deafen, who's talking in game) are off.</div>
+            <div class="spacer"></div>
+            <button class="btn primary" id="discordAuthorize">Connect voice</button>
+            <button class="btn" id="discordVoiceOff" hidden>Disconnect voice</button>
+          </div>
+          <p class="error" id="discordError" hidden></p>
+
+        </div>
+
+        <div class="settings-card">
+          <h3>Shortcuts &amp; Mini-HUD</h3>
+          <div class="shortcut-grid" id="shortcutGrid"></div>
+          <label class="toggle-row"><input type="checkbox" id="optMedia" /> <span>Global media shortcuts (⌘⇧← / ⌘⇧Space / ⌘⇧→). Note: while on, they replace text-selection shortcuts in other apps.</span></label>
+          <label class="toggle-row"><input type="checkbox" id="optPeek" /> <span>Flash the Mini-HUD for a few seconds when you use a media shortcut</span></label>
+          <label class="toggle-row"><input type="checkbox" id="optHudLaunch" /> <span>Auto-open Mini-HUD on launch <small class="muted">(off: it only opens from the sidebar switch or ⌘⇧M)</small></span></label>
+        </div>
+
+        <div class="settings-card">
+          <h3>Import from Lunar Client</h3>
+          <p class="muted">Brings your Lunar settings into every Apsis profile: video/game settings and keybinds (<code>options.txt</code>, <code>optionsof.txt</code>, <code>optionsshaders.txt</code>), Lunar mod states, keys and HUD positions, your Fabric mods for matching versions, resource packs, shader packs and servers. Lunar's files are only read, never changed. Anything replaced in Apsis is backed up to the profile's <code>apsis-import-backup</code> folder first.</p>
+          <div class="lunar-scan muted small" id="lunarScan">Looking for Lunar Client…</div>
+          <div class="field-row"><button class="btn primary" id="lunarImport">Import from Lunar Client</button><button class="btn" id="lunarModsWizard">Import Mods from Lunar Client…</button></div>
+          <div class="lunar-summary" id="lunarSummary"></div>
+        </div>
+
+        <div class="settings-card">
+          <h3>Performance</h3>
+          <label class="toggle-row"><input type="checkbox" id="optFpsBoost" /> <span>FPS Boost Mode by default <small class="muted">(low-pause garbage collector: generational ZGC on Java 21+, tuned G1 on Java 8/17, and memory sized for modded play without pushing your Mac into swap). Profiles can override it.</small></span></label>
+        </div>
+
+        <div class="settings-card">
+          <h3>Java runtimes</h3>
+          <p class="muted">Picked automatically for each version: the exact Java each version's official metadata asks for (8 for ≤1.16, 16 for 1.17, 17 for 1.18–1.20.4, 21 for 1.20.5–1.21.x, 25 for 26.x). Versions 1.19 and newer run natively on Apple Silicon. Older ones use Mojang's x64 Java under Rosetta. Matching Java runtimes already downloaded by Lunar Client are reused when present.</p>
+          <div class="java-list" id="javaList"></div>
+        </div>
+
+        <div class="settings-card about-card">
+          <img src="logo.png" alt="" class="about-logo" />
+          <div>
+            <h3>Apsis Client <span class="badge release" id="appVersion"></span></h3>
+            <p class="muted">A standalone Minecraft launcher with a built-in PvP/performance client. In game: the Apsis main menu, Apsis pause, server, world and options menus, HUD modules (FPS, CPS, Keystrokes, Armor, Potions, Coordinates, Ping, Reach, Combo, Crosshair, Spotify), gameplay modules (Toggle Sprint/Sneak, Zoom, Freelook, Fullbright, Hit Color, Time Changer) and a Performance tab (entity culling, particle limiter, unfocused FPS cap, Competitive Max FPS preset). Press <kbd>Right Shift</kbd> in game to configure them and drag the HUD around.</p>
+            <div class="field-row account-row"><p class="muted small" id="updateStatus"></p><div class="spacer"></div><button class="btn" id="updateCheck">Check for updates</button></div>
+            <p class="muted small">Built-in client mods ship for Fabric 1.20 to 26.4.1 and Forge 1.7.10 and 1.8.9. Not affiliated with Mojang, Microsoft, Spotify or Lunar Client.</p>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>Storage</h3>
+          <p class="muted">Game files, profiles and Java live in <code class="mono" id="dataDir"></code>.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Profile editor -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden>
+    <div class="drawer-head">
+      <h2 id="drawerTitle">Edit profile</h2>
+      <button class="icon-btn" id="drawerClose" title="Close"><span data-icon="close"></span></button>
+    </div>
+    <div class="drawer-body">
+      <label class="field"><span>Name</span><div class="field-row"><input id="pfName" maxlength="48" /></div></label>
+      <label class="field"><span>Minecraft version</span>
+        <div class="field-row"><input id="pfVersion" class="mono" list="versionOptions" spellcheck="false" /></div>
+        <datalist id="versionOptions"></datalist>
+      </label>
+      <div class="field"><span>Mod loader</span>
+        <div class="segmented" id="pfLoader">
+          <button data-loader="vanilla">Vanilla</button>
+          <button data-loader="fabric">Fabric</button>
+          <button data-loader="forge">Forge</button>
+        </div>
+        <small class="muted" id="pfLoaderNote"></small>
+      </div>
+      <label class="field" id="pfBuildField" hidden><span id="pfBuildLabel">Loader build</span>
+        <div class="field-row"><select class="select wide" id="pfLoaderBuild"></select></div>
+        <small class="muted" id="pfBuildNote"></small>
+      </label>
+      <label class="field"><span>Memory: <b id="pfMemLabel">4 GB</b></span>
+        <input type="range" id="pfMemory" min="1024" max="16384" step="512" />
+      </label>
+      <label class="toggle-row"><input type="checkbox" id="pfPinned" /> <span>Pin to the top of Play</span></label>
+      <label class="toggle-row"><input type="checkbox" id="pfBuiltin" /> <span>Apsis built-in client mods <small class="muted">(main menu, HUD, Right&#8209;Shift menu, PvP modules)</small></span></label>
+      <p class="field-note" id="pfBuiltinNote"></p>
+      <label class="toggle-row"><input type="checkbox" id="pfFpsBoost" /> <span>FPS Boost Mode <small class="muted">(tuned GC flags and memory for this profile)</small></span></label>
+      <p class="field-note" id="pfFpsBoostNote"></p>
+      <div class="drawer-actions">
+        <button class="btn primary" id="pfSave">Save</button>
+      </div>
+
+      <div id="modsSection" hidden>
+        <h3 class="drawer-section">Mods</h3>
+        <div class="preset-card" id="presetCard"></div>
+        <div class="optifine-note" id="optifineNote" hidden>
+          <div><strong>OptiFine</strong>: its license doesn't allow launchers to download it automatically. Download the version for this Minecraft version from the official page, then drop the .jar into the mods folder.</div>
+          <div class="field-row"><button class="btn small" id="optifinePage">OptiFine downloads</button><button class="btn small" id="openModsFolder2">Open mods folder</button></div>
+        </div>
+        <div class="preset-card" id="fpsStackCard" hidden>
+          <div><strong>Max FPS stack</strong>: Sodium, Lithium, FerriteCore, EntityCulling and ImmediatelyFast from Modrinth. Mods without a build for this version (common on new 26.x releases) are skipped, and mods you already have are kept.</div>
+          <div class="field-row"><button class="btn small primary" id="installFpsStack">Install Max FPS stack</button></div>
+        </div>
+        <div class="installed-mods" id="installedMods"></div>
+        <div id="folderModsWrap" hidden>
+          <h4 class="drawer-sub">Other mods in this profile's folder</h4>
+          <p class="muted small">Imported from Lunar or added by hand. Manage them in the mods folder.</p>
+          <div class="installed-mods" id="folderMods"></div>
+        </div>
+        <div class="field-row"><input class="search" id="modSearch" placeholder="Search Modrinth…" spellcheck="false" /></div>
+        <div class="mod-results" id="modResults"></div>
+      </div>
+
+      <div id="logSection" hidden>
+        <h3 class="drawer-section">Last game output</h3>
+        <pre class="log mono" id="logView"></pre>
+      </div>
+
+      <div class="drawer-footer" id="drawerFooter">
+        <button class="btn small" id="pfFolder"><span data-icon="folder"></span>Open folder</button>
+        <button class="btn small" id="pfRepair"><span data-icon="refresh"></span>Repair &amp; launch</button>
+        <div class="spacer"></div>
+        <button class="btn small danger" id="pfDelete">Delete</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Import Mods from Lunar Client -->
+  <div class="modal-backdrop" id="lunarWizard" hidden>
+    <div class="modal" role="dialog" aria-labelledby="lwTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="lwTitle">Import Mods from Lunar Client</h2>
+          <p class="muted small" id="lwSource">Lunar's files are only read: nothing in your Lunar folder is changed, moved or deleted.</p>
+        </div>
+        <button class="icon-btn" id="lwClose" title="Close"><span data-icon="close"></span></button>
+      </div>
+      <div class="lw-bar">
+        <label class="select-wrap"><span class="muted small">Into Apsis profile</span><select class="select" id="lwProfile"></select></label>
+        <div class="segmented lw-steps">
+          <button class="active" data-lwstep="jars">1 · Mod files</button>
+          <button data-lwstep="settings">2 · Lunar mod settings</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="lw-jars"></div>
+        <div id="lw-settings" hidden></div>
+      </div>
+      <div class="modal-foot" id="lwFoot"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

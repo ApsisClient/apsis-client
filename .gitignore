@@ -1,0 +1,12 @@
+node_modules/
+dist-app/
+dist-release/
+.env
+.env.*
+.DS_Store
+client-mods/dist/
+client-mods/build/
+client-mods/*/build/
+client-mods/*/.gradle/
+client-mods/*/run/
+test/tmp/

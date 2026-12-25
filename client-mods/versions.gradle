@@ -1,0 +1,54 @@
+// Lets one source tree compile for many Minecraft versions. Set ext.sourceDirs and ext.renames
+// ([regex, replacement] pairs) before applying; it adds the "preprocess" task and ext.genDir.
+// Version differences are marked in the sources with comment directives (MC = 1.20.1 → 12001):
+//   //#if MC>=12109 ... //#elseif MC>=12106 ... //#else ... //#endif      and, on a file's first line,
+//   //#file MC>=12106   (the whole file only exists for those versions)
+def part = project.minecraft_version.tokenize('.')*.toInteger()
+def MC = part[0] * 10000 + part[1] * 100 + (part.size() > 2 ? part[2] : 0)
+
+def holds = { String cond ->
+    cond.split('&&').every { c ->
+        def m = c.trim() =~ /^MC\s*(>=|<=|<|>|==)\s*(\d+)$/
+        if (!m) throw new GradleException("Bad directive condition: ${cond}")
+        int v = m[0][2] as int
+        switch (m[0][1]) { case '>=': return MC >= v; case '<=': return MC <= v; case '<': return MC < v; case '>': return MC > v; default: return MC == v }
+    }
+}
+
+ext.genDir = layout.buildDirectory.dir('gen').get().asFile
+tasks.register('preprocess') {
+    sourceDirs.each { inputs.dir it }
+    inputs.property 'mc', project.minecraft_version
+    inputs.file 'build.gradle'
+    inputs.file "${rootDir}/../versions.gradle"
+    outputs.dir genDir
+    doLast {
+        delete genDir
+        def mixins = []
+        sourceDirs.each { src -> src.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def lines = f.readLines('UTF-8')
+            if (lines[0].startsWith('//#file ')) {
+                if (!holds(lines[0].substring(8))) return
+                lines[0] = ''
+            }
+            def out = [], stack = []   // stack of [active now, some branch taken]
+            lines.eachWithIndex { line, i ->
+                def t = line.trim()
+                if (t.startsWith('//#if ')) { def h = holds(t.substring(6)); stack << [h, h]; out << '' }
+                else if (t.startsWith('//#elseif ')) { def s = stack[-1]; def h = !s[1] && holds(t.substring(10)); stack[-1] = [h, s[1] || h]; out << '' }
+                else if (t == '//#else') { def s = stack[-1]; stack[-1] = [!s[1], true]; out << '' }
+                else if (t == '//#endif') { stack.remove(stack.size() - 1); out << '' }
+                else if (t.startsWith('//#')) throw new GradleException("${f.name}:${i + 1}: unknown directive ${t}")
+                else out << (stack.every { it[0] } ? line : '')
+            }
+            if (stack) throw new GradleException("${f.name}: missing //#endif")
+            def text = out.join('\n') + '\n'
+            renames.each { a, b -> text = text.replaceAll(a, b) }
+            def rel = src.toPath().relativize(f.toPath()).toString()
+            def to = new File(genDir, rel); to.parentFile.mkdirs(); to.setText(text, 'UTF-8')
+            if (rel.contains('/mixin/')) mixins << f.name.replace('.java', '')
+        } }
+        new File(genDir, 'mixins.txt').text = mixins.sort().join('\n')
+    }
+}
+

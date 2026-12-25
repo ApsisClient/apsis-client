@@ -1,0 +1,78 @@
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.10'
+}
+
+version = project.mod_version
+group = 'dev.apsis'
+base { archivesName = 'apsis-forge-1.7.10' }
+
+// Same sources as the 1.8.9 mod (../forge), with 1.7.10's names swapped in. src/ holds small stand-ins
+// for 1.8 classes that don't exist here (GlStateManager, WorldRenderer) and item physics.
+ext.minecraft_version = '1.7.10'
+ext.sourceDirs = [file('../forge/src/main/java')]
+ext.renames = [
+    [/net\.minecraft\.client\.renderer\.(GlStateManager|Tessellator|WorldRenderer)\b/, 'dev.apsis.forge.compat.$1'],
+    [/net\.minecraft\.client\.renderer\.vertex\.DefaultVertexFormats/, 'dev.apsis.forge.compat.DefaultVertexFormats'],
+    [/net\.minecraftforge\.fml\./, 'cpw.mods.fml.'],
+    [/RenderGlobal\.drawOutlinedBoundingBox/, 'dev.apsis.forge.compat.Boxes.outline'],
+    [/new ScaledResolution\(mc\)/, 'new ScaledResolution(mc, mc.displayWidth, mc.displayHeight)'],
+    [/drawModalRectWithCustomSizedTexture/, 'func_146110_a'],
+    [/mc\.getRenderManager\(\)/, 'net.minecraft.client.renderer.entity.RenderManager.instance'],
+    [/\.getEntityBoundingBox\(\)/, '.boundingBox'],
+    [/new AxisAlignedBB\(/, 'AxisAlignedBB.getBoundingBox('],
+    [/fontRendererObj/, 'fontRenderer'],
+    [/mc\.getRenderItem\(\)\.renderItemAndEffectIntoGUI\(/, 'ITEMS.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), '],
+    [/getCurrentServerData\(\)/, 'func_147104_D()'],
+    [/provider\.getDimensionId\(\)/, 'provider.dimensionId'],
+    [/\.setRecordPlaying\(/, '.func_110326_a('],
+    [/\b(p|mc\.thePlayer)\.getName\(\)/, '$1.getCommandSenderName()'],
+    [/clearAchievements\(\)/, 'func_146257_b()'],
+    [/GuiScreen\.isKeyComboCtrlV\(keyCode\)/, '(keyCode == Keyboard.KEY_V && GuiScreen.isCtrlKeyDown())'],
+    [/getTotalWorldTime\(\)/, 'func_149366_c()'],
+    [/getObjectiveInDisplaySlot/, 'func_96539_a'],
+    [/getSortedScores/, 'func_96534_i'],
+    [/chat\.getChatScale\(\)/, 'chat.func_146244_h()'],
+    [/chat\.getLineCount\(\)/, 'chat.func_146232_i()'],
+    [/chat\.getChatWidth\(\)/, 'chat.func_146228_f()'],
+    [/getChatComponent\(\)/, 'func_151461_a()'],
+    [/getMapItemRenderer\(\)\.renderMap\(/, 'getMapItemRenderer().func_148250_a('],
+    [/ throws IOException/, ''],
+    [/protected void mouseReleased\(/, 'protected void mouseMovedOrUp('],
+]
+apply from: '../versions.gradle'
+
+minecraft {
+    mcVersion = '1.7.10'
+}
+
+sourceSets.main.java.srcDir genDir
+sourceSets.main.java.srcDir '../core/src'
+sourceSets.main.resources.srcDir('../forge/src/main/resources').exclude('mcmod.info')
+processResources {
+    inputs.property 'version', project.version
+    from('src/main/resources') { include 'mcmod.info'; expand 'version': project.version }
+}
+compileJava { dependsOn preprocess }
+
+// 1.7.10 runs on Java 8.
+tasks.named('compileJava', JavaCompile) {
+    options.encoding = 'UTF-8'
+    options.release = 8
+    options.compilerArgs << '-Xlint:-options'
+}
+
+jar {
+    manifest.attributes(
+        'FMLCorePlugin': 'dev.apsis.forge.asm.ApsisCorePlugin',
+        'FMLCorePluginContainsFMLMod': 'true',
+        'ForceLoadAsMod': 'true'
+    )
+}
+
+tasks.register('dist', Copy) {
+    dependsOn 'reobfJar'
+    from tasks.named('reobfJar')
+    into project.findProperty('dist_dir') ?: '../dist'
+    rename { 'apsis-forge-1.7.10.jar' }
+}

@@ -1,0 +1,9 @@
+[{
+  "modid": "apsis",
+  "name": "Apsis Client",
+  "description": "Apsis Client's built-in HUD, PvP modules and main menu.",
+  "version": "${version}",
+  "mcversion": "1.7.10",
+  "authorList": ["Apsis Client"],
+  "logoFile": "assets/apsis/icon.png"
+}]

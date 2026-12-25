@@ -1,0 +1,67 @@
+// One source tree for every Fabric version with obfuscated names (1.20 – 1.21.11).
+//   ./gradlew dist -Pminecraft_version=1.20.1
+// Version differences are marked with //#if blocks: see ../versions.gradle.
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.2'
+}
+
+def mcv = project.minecraft_version
+def part = mcv.tokenize('.')*.toInteger()
+def MC = part[0] * 10000 + part[1] * 100 + (part.size() > 2 ? part[2] : 0)
+def javaVersion = MC >= 12005 ? 21 : 17
+
+version = project.mod_version
+group = 'dev.apsis'
+base { archivesName = "apsis-fabric-${mcv}" }
+layout.buildDirectory = file("build/${mcv}")
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcv}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+// Same name for every version, so builds that turn out identical can share one jar.
+loom.mixin.defaultRefmapName = 'apsis-refmap.json'
+
+// Classes that only changed their name (or package) between versions.
+def renames = []
+if (MC < 12111) renames += [
+    [/net\.minecraft\.resources\.Identifier/, 'net.minecraft.resources.ResourceLocation'], [/\bIdentifier\b/, 'ResourceLocation'],
+    ['net/minecraft/resources/Identifier', 'net/minecraft/resources/ResourceLocation'],
+    [/\.identifier\(\)/, '.location()'],
+]
+if (MC < 12100) renames += [[/ResourceLocation\.fromNamespaceAndPath\(/, 'new ResourceLocation(']]
+if (MC < 12106) renames += [[/\bGUI_PIPELINE, /, '']]
+
+ext.sourceDirs = [file('src/main/java')]
+ext.renames = renames
+apply from: '../versions.gradle'
+
+// The generated sources, plus the platform-independent code shared with the Forge mods.
+sourceSets.main.java.srcDirs = [genDir, file('../core/src')]
+compileJava.dependsOn preprocess
+
+processResources {
+    dependsOn preprocess
+    inputs.property 'version', project.version
+    inputs.property 'mc', mcv
+    def range = project.findProperty('mc_range') ?: mcv
+    inputs.property 'range', range
+    filesMatching('fabric.mod.json') { expand 'version': project.version, 'mc': range, 'java': javaVersion }
+    filesMatching('apsis.mixins.json') {
+        filter { line -> line.replace('@JAVA@', "JAVA_${javaVersion}").replace('@MIXINS@', new File(genDir, 'mixins.txt').readLines().collect { "\"${it}\"" }.join(', ')) }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = javaVersion; it.options.compilerArgs += ['-Xmaxerrs', '400'] }
+java { sourceCompatibility = JavaVersion.toVersion(javaVersion); targetCompatibility = JavaVersion.toVersion(javaVersion) }
+
+tasks.register('dist', Copy) {
+    dependsOn remapJar
+    from remapJar.archiveFile
+    into project.findProperty('dist_dir') ?: '../dist'
+    rename { "apsis-fabric-${mcv}.jar" }
+}

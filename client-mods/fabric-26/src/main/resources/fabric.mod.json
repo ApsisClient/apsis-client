@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "apsis",
+  "version": "${version}",
+  "name": "Apsis Client",
+  "description": "Apsis Client's built-in HUD, PvP modules and main menu.",
+  "authors": ["Apsis Client"],
+  "license": "MIT",
+  "icon": "assets/apsis/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.apsis.fabric.ApsisFabric"] },
+  "mixins": ["apsis.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "${mc}" }
+}

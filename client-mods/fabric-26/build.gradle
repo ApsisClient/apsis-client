@@ -1,0 +1,51 @@
+// Apsis Fabric mod for Minecraft 26.x. These versions ship unobfuscated, so Loom uses
+// Mojang's names directly (no remapping). The Fabric glue is a port of ../fabric (1.21.11):
+// 26.x moved to SDL3 input and the extract-based GUI API (GuiGraphicsExtractor, Hud).
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+
+version = project.mod_version
+group = 'dev.apsis'
+base { archivesName = "apsis-fabric-${project.minecraft_version}" }
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+// Shared 26.x code plus a small layer: 26.1-26.3 or 26.4+ (Compat, CompatScreen, overlay accessor).
+def minor = project.minecraft_version.tokenize('.')[1].toInteger()
+layout.buildDirectory = file("build/${project.minecraft_version}")
+ext.sourceDirs = [file('src/main/java'), file(minor >= 4 ? 'src/v26_4/java' : 'src/v26_3/java')]
+ext.renames = []
+if (minor < 3) ext.renames += [['com.mojang.renderpearl.api.textures', 'com.mojang.blaze3d.textures']]
+// 26.1 still had the screen on Minecraft and the HUD in Gui.
+if (minor < 2) ext.renames += [[/mc\.gui\.overlay\(\)/, 'mc.getOverlay()'], [/\.gui\.screen\(\)/, '.screen'], [/\.gui\.setScreen\(/, '.setScreen('], [/mc\.gui\.hud\.isHidden\(\)/, 'mc.options.hideGui'],
+    [/\.mainCamera\(\)/, '.getMainCamera()'], [/mc\.gameRenderer\.mainRenderTarget\(\)/, 'mc.getMainRenderTarget()'], [/\bEntityTypes\./, 'EntityType.'], [/mc\.gui\.hud\./, 'mc.gui.'],
+    [/net\.minecraft\.client\.gui\.Hud;/, 'net.minecraft.client.gui.Gui;'], [/\bHud\.(class|getMobEffectSprite)/, 'Gui.$1']]
+apply from: '../versions.gradle'
+
+sourceSets.main.java.srcDirs = [genDir, file('../core/src')]
+compileJava.dependsOn preprocess
+
+processResources {
+    dependsOn preprocess
+    inputs.property 'version', project.version
+    inputs.property 'mc', project.minecraft_version
+    filesMatching('fabric.mod.json') { expand 'version': project.version, 'mc': project.minecraft_version }
+    filesMatching('apsis.mixins.json') {
+        filter { line -> line.replace('@MIXINS@', new File(genDir, 'mixins.txt').readLines().collect { "\"${it}\"" }.join(', ')) }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+tasks.register('dist', Copy) {
+    dependsOn jar
+    from jar.archiveFile
+    into project.findProperty('dist_dir') ?: '../dist'
+    rename { "apsis-fabric-${project.minecraft_version}.jar" }
+}
