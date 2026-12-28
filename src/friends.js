@@ -130,7 +130,7 @@ class Friends extends EventEmitter {
 
   async start() {
     try {
-      // No account is made until you pick a username.
+      // No account is made until you join.
       if (!(await this.backend.signedIn())) return this.set({ status: 'needs-name' });
       await this.connect();
     } catch (e) { this.fail(e); this.retry(); }
@@ -202,6 +202,16 @@ class Friends extends EventEmitter {
     await this.backend.setUsername(name);
     await this.connect();
     return this.state;
+  }
+
+  /** You go by your Minecraft name. If someone already has it here, a number is added: Name_2, Name_3… */
+  async useMinecraftName(name) {
+    if (!name) throw new Error('Sign in with your Microsoft account first.');
+    if (!USERNAME.test(name)) throw new Error("Your Minecraft username can't be used here. It needs 3 to 16 letters, numbers or underscores.");
+    for (let n = 1; ; n++) {
+      const end = n === 1 ? '' : `_${n}`;
+      try { return await this.setUsername(name.slice(0, 16 - end.length) + end); } catch (e) { if (n >= 9 || !/is taken/.test(e.message)) throw e; }
+    }
   }
 
   friend(id) {

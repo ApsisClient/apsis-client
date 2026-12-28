@@ -64,6 +64,7 @@
           </div>
           <div class="head-actions">
             <button class="btn primary" id="newProfile"><span data-icon="plus"></span>New profile</button>
+            <button class="btn" id="bedSettings" hidden><span data-icon="settings"></span>Bedrock settings</button>
           </div>
         </header>
 
@@ -170,21 +171,17 @@
           </div>
           <div class="head-actions" id="friendsMe" hidden>
             <button class="btn" id="friendsCode" title="Click to copy your friend code"></button>
-            <button class="btn" id="friendsRename">Change username</button>
+            <button class="btn" id="friendsRename" hidden></button>
           </div>
         </header>
         <p class="mods-note" id="friendsNote" hidden></p>
-        <form class="friends-setup" id="friendsSetup" hidden>
-          <h3>Pick your Apsis username</h3>
-          <p class="muted">Friends find you by this name or by your friend code. 3 to 16 letters, numbers or underscores.</p>
-          <div class="field-row">
-            <input id="friendsName" maxlength="16" spellcheck="false" placeholder="Username" aria-label="Username" />
-            <button class="btn primary">Save</button>
-            <button class="btn" type="button" id="friendsNameCancel" hidden>Cancel</button>
-          </div>
-          <p class="muted small">Your account is stored only on this computer. Resetting Apsis or losing its data means starting with a new one.</p>
+        <div class="friends-setup" id="friendsSetup" hidden>
+          <h3 id="friendsSetupTitle"></h3>
+          <p class="muted" id="friendsSetupText"></p>
+          <div class="field-row"><button class="btn primary" id="friendsJoin"></button></div>
+          <p class="muted small">Your Friends account is stored only on this computer. Resetting Apsis or losing its data means starting with a new one.</p>
           <p class="error" id="friendsNameError" hidden></p>
-        </form>
+        </div>
         <div class="friends" id="friendsMain" hidden>
           <div class="friends-side">
             <form class="field-row" id="friendsAdd">
@@ -347,6 +344,11 @@
             </label>
           </details>
           <p class="error" id="accountError" hidden></p>
+        </div>
+
+        <div class="settings-card" id="bedrockCard">
+          <h3>Bedrock</h3>
+          <div id="bedrockSetup"></div>
         </div>
 
         <div class="settings-card">

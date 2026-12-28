@@ -49,8 +49,9 @@ class Bedrock extends EventEmitter {
     let local = [];
     try { local = fs.readdirSync(f.games).filter((n) => /^\d+(\.\d+){2,3}$/.test(n)); } catch { /* none */ }
     const versions = [...this.list, ...local.filter((n) => !known.has(n)).map((version) => ({ version, label: version }))]
-      .map((x) => ({ version: x.version, label: x.label, installed: store.installed(f, x.version), partial: local.includes(x.version) && !store.installed(f, x.version) }));
+      .map((x) => ({ version: x.version, label: x.label, installed: store.installed(f, x.version), partial: local.includes(x.version) && !store.installed(f, x.version), playSeconds: c.played?.[x.version]?.seconds || 0, lastPlayedAt: c.played?.[x.version]?.last || 0 }));
     const selected = versions.find((x) => x.version === c.version) || versions.find((x) => x.installed) || versions[0];
+    for (const x of versions) x.pinned = Array.isArray(c.pinned) ? c.pinned.includes(x.version) : x === selected; // until the player picks: the one they use
     return {
       platform: process.platform, support: sup, free, setupSize: engine.ENGINE.size, setupDisk: engine.ENGINE.unpacked,
       ready: engine.engineReady(f) && engine.storeReady(f) && wine.ready(f),
@@ -139,7 +140,7 @@ class Bedrock extends EventEmitter {
   }
 
   remove(version) {
-    return this.job('remove', { phase: 'Deleting' }, async () => {
+    return this.job('remove', { version, phase: 'Deleting' }, async () => {
       if (!/^\d+(\.\d+){2,3}$/.test(version)) throw new Error('Unknown version.');
       this.idle();
       for (const d of [this.f.game(version), path.join(this.f.root, 'skin')]) await fs.promises.rm(d, { recursive: true, force: true }); // the restyled clone would keep the space in use
@@ -215,6 +216,13 @@ class Bedrock extends EventEmitter {
     this.watch(game);
   }
 
+  pin(version, on) {
+    const v = this.view().versions;
+    if (!v.some((x) => x.version === version)) throw new Error('Unknown version.');
+    this.config.set({ pinned: v.filter((x) => (x.version === version ? on === true : x.pinned)).map((x) => x.version) });
+    return this.view();
+  }
+
   /** Still our process, not another one that got the same number. */
   alive(pid) {
     if (!Number.isInteger(pid) || pid < 2) return false;
@@ -229,6 +237,8 @@ class Bedrock extends EventEmitter {
       clearInterval(timer);
       this.stopPicker();
       const seconds = (Date.now() - game.startedAt) / 1000;
+      const played = this.config.get().played || {}, before = played[game.version]?.seconds || 0;
+      this.config.set({ played: { ...played, [game.version]: { seconds: before + Math.round(seconds), last: Date.now() } } });
       let code = null;
       try { code = JSON.parse(fs.readFileSync(this.f.status, 'utf8')).code; } catch { /* no word from it */ }
       this.game = null;

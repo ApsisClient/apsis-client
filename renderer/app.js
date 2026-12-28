@@ -70,14 +70,14 @@ function showView(name) {
   if (name === 'versions') renderVersions();
   if (name === 'settings') renderSettings();
   if (name === 'mods') renderModsView();
-  if (edition === 'bedrock' && (name === 'play' || name === 'mods')) renderBedrock();
+  if (name === 'settings' || (edition === 'bedrock' && (name === 'play' || name === 'mods'))) renderBedrock();
   friendsVisible(name === 'friends');
 }
 
 // ---------- Java / Bedrock switch (shared by Play and Mods) ----------
 let edition = 'java';
 const SUBS = {
-  playSub: { java: 'Your profiles. Any Minecraft version, vanilla or modded.', bedrock: 'Play with friends on phones, consoles and Windows.' },
+  playSub: { java: 'Your profiles. Any Minecraft version, vanilla or modded.', bedrock: 'Your Bedrock versions. Play with friends on phones, consoles and Windows.' },
   modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Click a key box to set a key for a mod.' },
 };
 function setEdition(name) {
@@ -87,14 +87,15 @@ function setEdition(name) {
   document.querySelectorAll('[data-for]').forEach((d) => { d.hidden = d.dataset.for !== edition; });
   for (const id of Object.keys(SUBS)) $(id).textContent = SUBS[id][edition];
   $('newProfile').hidden = $('modsLunar').hidden = edition !== 'java';
+  $('bedSettings').hidden = edition !== 'bedrock';
   if (edition === 'bedrock') renderBedrock();
 }
 document.querySelectorAll('[data-edition]').forEach((b) => b.addEventListener('click', () => setEdition(b.dataset.edition)));
 
 // ---------- Bedrock ----------
 let bed = null; // main process state
-let bedPick = ''; // version chosen in the list, before it's played or downloaded
-let bedDrawn = '';
+let bedAll = false; // show every version, not just the first ones
+const bedDrawn = {};
 let bedLoading = false;
 
 async function renderBedrock() {
@@ -106,64 +107,116 @@ async function renderBedrock() {
   } catch (e) { toast(e.message, true); } finally { bedLoading = false; }
 }
 
-function bedStep(done, title, text, buttons) {
-  return `<div class="bedrock-card${done ? ' done' : ''}"><span class="bed-dot">${done ? '✓' : ''}</span>
-    <div class="bedrock-text"><h3>${title}</h3><p class="muted">${text}</p></div>${buttons}</div>`;
+const bedBtn = (act, label, cls = '', off = false, val = '') => `<button class="btn ${cls}" data-bed="${act}" data-val="${esc(val)}"${off ? ' disabled' : ''}>${label}</button>`;
+/** Redraws only what changed, and keeps the keyboard focus. */
+function bedPut(id, html) {
+  if (html === bedDrawn[id]) return;
+  bedDrawn[id] = html;
+  const el = $(id), at = el.contains(document.activeElement) ? document.activeElement.dataset : {};
+  el.innerHTML = html;
+  if (at.bed) el.querySelector(`[data-bed="${at.bed}"][data-val="${at.val || ''}"]`)?.focus();
 }
+const bedShare = (t) => (t?.total ? Math.min(1, t.done / t.total) : 0).toFixed(3);
 
 function drawBedrock(b) {
   if (!b) return;
   bed = b;
   drawBedMods();
-  const note = $('bedrockNote'), body = $('bedrockBody');
-  const btn = (act, label, cls = '', off = false, val = '') => `<button class="btn ${cls}" data-bed="${act}" data-val="${esc(val)}"${off ? ' disabled' : ''}>${label}</button>`;
-  let html;
-  if (b.platform === 'win32') {
-    note.hidden = true;
-    html = `<div class="bedrock-card"><div class="bedrock-text"><h3>Minecraft for Windows</h3><p class="muted">Opens the Bedrock Edition you have from the Microsoft Store.</p></div>${btn('play', 'Open', 'primary')}</div>`;
-  } else if (!b.support.ok) {
-    note.hidden = false;
-    note.textContent = 'Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.';
-    html = '';
-  } else {
-    const t = b.task, busy = Boolean(t), v = b.versions.find((x) => x.version === bedPick) || b.versions.find((x) => x.version === b.selected);
-    note.hidden = !b.error;
-    note.textContent = b.error;
-    const pct = t?.total ? Math.min(100, (t.done / t.total) * 100) : 0;
-    const work = t && !b.code ? `<div class="bedrock-card bed-work"><div class="bedrock-text"><h3>${esc(t.phase || 'Working')}</h3>
-        ${t.total ? `<div class="progress"><i style="width:${pct.toFixed(1)}%"></i></div><p class="muted small">${fmtMB(t.done)} of ${fmtMB(t.total)}</p>` : '<p class="muted small">This can take a moment. You can use the rest of Apsis meanwhile.</p>'}
-      </div>${btn('cancel', 'Cancel', 'small', t.kind === 'remove' || t.kind === 'signout')}</div>` : '';
-    const code = b.code ? `<div class="bedrock-card bed-work"><div class="bedrock-text"><h3>Enter this code on Microsoft’s page</h3><p class="bed-code">${esc(b.code.code)}</p><p class="muted small">Only enter a code you asked for yourself, here in Apsis.</p></div>
-        ${btn('codePage', 'Copy code and open page', 'primary')}${btn('cancel', 'Cancel', 'small')}</div>` : '';
-    const steps = `<div class="bedrock-list">
-      ${bedStep(b.ready, 'Set up', b.ready ? 'Installed.' : `Downloads the engine that runs the Windows game on a Mac: ${fmtMB(b.setupSize)}, about ${(b.setupDisk / 1e9).toFixed(1)} GB once installed. Your Mac has ${(b.free / 1e9).toFixed(1)} GB free.`, b.ready ? '' : btn('setup', 'Set up', 'primary', busy))}
-      ${bedStep(b.store, 'Microsoft Store', b.store ? 'Signed in. Used to download the game with your licence.' : 'Sign in with the account that owns Minecraft for Windows.', b.store ? btn('signOutStore', 'Sign out', 'small', busy || b.game) : btn('storeSignIn', 'Sign in', b.ready ? 'primary' : '', busy || !b.ready))}
-      ${bedStep(Boolean(b.xbox), 'Xbox', b.xbox ? `Signed in${b.xbox.name ? ` as ${esc(b.xbox.name)}` : ''}. Used for servers, Realms and friends.` : 'For servers, Realms and friends. Use the same Microsoft account.', b.xbox ? btn('signOutXbox', 'Sign out', 'small', busy || b.game) : btn('xboxSignIn', 'Sign in', b.ready && b.store ? 'primary' : '', busy || !b.ready))}
-    </div>`;
-    const can = b.ready && b.store;
-    const main = b.game
-      ? `${btn('stop', 'Force quit', 'danger')}`
-      : v?.installed ? btn('play', 'Play', 'primary', busy || !b.ready, v.version) : btn('install', v?.partial ? 'Finish download' : 'Download', can ? 'primary' : '', busy || !can || !v, v?.version);
-    const play = `<div class="bedrock-card bed-play"><div class="bedrock-text"><h3>${b.game ? `Bedrock ${esc(b.versions.find((x) => x.version === b.game.version)?.label || '')} is running` : 'Bedrock Edition'}</h3>
-        <p class="muted">${b.game ? 'Quit from inside the game to save your world.' : !can ? 'Finish the steps above, then choose a version.' : v?.installed ? 'Ready to play.' : 'Downloads from Microsoft: about 2.1 GB.'}</p></div>
-        <select class="select" id="bedVersion" aria-label="Version"${busy || b.game ? ' disabled' : ''}>${b.versions.map((x) => `<option value="${esc(x.version)}"${x === v ? ' selected' : ''}>${esc(x.label)}${x.installed ? ' ✓' : ''}</option>`).join('')}</select>${main}</div>`;
-    const more = `<div class="bed-more"><label class="toggle-row"><input type="checkbox" id="bedRetina"${b.retina ? ' checked' : ''}${busy || b.game ? ' disabled' : ''} /> <span>Retina resolution <small class="muted">(sharper, but slower; used from the next start)</small></span></label><span class="spacer"></span>
-        ${v && (v.installed || v.partial) ? btn('remove', `Delete ${esc(v.label)}`, 'small danger', busy || b.game, v.version) : ''}${btn('customise', 'Customise', 'small')}${btn('worlds', 'Worlds folder', 'small')}${btn('logs', 'Logs', 'small')}</div>`;
-    const foot = '<p class="muted small">You need to own Minecraft for Windows (it comes with Java &amp; Bedrock for PC) and be online when you start it. The engine is made by the Blockintosh, Wine and xodus projects, not by Apsis or Mojang. Controllers may not work yet.</p>';
-    html = code + work + (can ? play + more + steps : steps + play + more) + foot;
-  }
-  if (html === bedDrawn) return;
-  bedDrawn = html;
-  const focus = document.activeElement?.dataset?.bed;
-  body.innerHTML = html;
-  if (focus) body.querySelector(`[data-bed="${focus}"]`)?.focus();
+  drawBedPlay(b);
+  drawBedSetup(b);
 }
 
-$('bedrockBody').addEventListener('change', (e) => {
-  if (e.target.id === 'bedVersion') { bedPick = e.target.value; drawBedrock(bed); }
+// Play page: the same cards and rows as the Java profiles.
+function bedLaunch(b, v) {
+  const t = b.task, busy = Boolean(t);
+  if (b.game?.version === v.version) return bedBtn('stop', `${ICONS.stop}<span>Running · Stop</span>`, 'launch-btn running');
+  if (t?.version === v.version) return t.kind === 'remove' ? bedBtn('cancel', '<span>Deleting…</span>', 'launch-btn', true) : bedBtn('cancel', `${ICONS.close}<span>Cancel</span>`, 'launch-btn');
+  if (v.installed) return bedBtn('play', `${ICONS.play}<span>Play</span>`, 'primary launch-btn', busy || Boolean(b.game) || !b.ready, v.version);
+  return bedBtn('install', `${ICONS.download}<span>${v.partial ? 'Finish download' : 'Download'}</span>`, 'launch-btn', busy || !b.ready || !b.store, v.version);
+}
+function bedBadges(b, v) {
+  const on = b.custom.modules.filter((m) => m.value).length, preset = b.custom.presets.find((p) => p.id === b.custom.preset);
+  return `<span class="badge bedrock">Bedrock</span>${v.installed ? `${preset ? `<span class="badge">${esc(preset.name)}</span>` : ''}${on ? `<span class="badge">${on} mods</span>` : ''}` : `<span class="badge">${v.partial ? 'Partly downloaded' : 'Not downloaded'}</span>`}`;
+}
+function bedProgress(b, v) {
+  const t = b.task;
+  if (t?.version !== v.version) return '';
+  return `<div class="bed-progress"><span class="progress-line">${esc(t.phase || 'Working')}${t.total ? ` · ${fmtMB(t.done)} of ${fmtMB(t.total)}` : ''}</span>${t.total ? `<div class="progress"><i style="transform:scaleX(${bedShare(t)})"></i></div>` : ''}</div>`;
+}
+const bedPin = (v) => `<button class="icon-btn pin-btn ${v.pinned ? 'on' : ''}" data-bed="${v.pinned ? 'unpin' : 'pin'}" data-val="${esc(v.version)}" title="${v.pinned ? 'Unpin' : 'Pin'}">${v.pinned ? ICONS.starFill : ICONS.star}</button>`;
+const bedHero = (b, v) => `
+  <div class="hero bed-item" data-accent="green">
+    <div class="hero-top"><div class="version">${esc(v.label)}</div>${bedPin(v)}</div>
+    <div>
+      <div class="hero-name">Minecraft Bedrock ${esc(v.label)}</div>
+      <div class="badges" style="margin-top:8px">${bedBadges(b, v)}</div>
+    </div>
+    <div class="stats">${bedProgress(b, v) || `<span class="stat">${ICONS.clock}${esc(fmtPlay(v.playSeconds))}</span>${v.lastPlayedAt ? `<span class="stat">${esc(fmtAgo(v.lastPlayedAt))}</span>` : ''}`}</div>
+    <div class="hero-foot">${bedLaunch(b, v)}</div>
+  </div>`;
+const bedRow = (b, v) => `
+  <div class="row bed-item">
+    <div class="version">${esc(v.label)}</div>
+    <div class="row-main">
+      <div class="row-name">Minecraft Bedrock ${esc(v.label)}</div>
+      ${bedProgress(b, v) || `<div class="badges">${bedBadges(b, v)}</div>`}
+    </div>
+    <div class="stats">${v.installed ? `<span class="stat">${ICONS.clock}${esc(fmtPlay(v.playSeconds))}</span>` : ''}</div>
+    <div class="row-actions">
+      ${v.installed || v.partial ? `<button class="icon-btn" data-bed="remove" data-val="${esc(v.version)}" title="Delete this version"${b.task || b.game ? ' disabled' : ''}>${ICONS.trash}</button>` : ''}
+      ${bedPin(v)}${bedLaunch(b, v)}
+    </div>
+  </div>`;
+
+function drawBedPlay(b) {
+  const note = $('bedrockNote'), banner = (title, text, label = 'Open settings') => `<div class="banner"><div><strong>${title}</strong> ${text}</div>${bedBtn('settings', label, 'primary')}</div>`;
+  if (b.platform === 'win32') {
+    note.hidden = true;
+    return bedPut('bedrockBody', `<div class="pinned-grid"><div class="hero bed-item" data-accent="green"><div class="hero-name">Minecraft for Windows</div><p class="muted">Opens the Bedrock Edition you have from the Microsoft Store.</p><div class="hero-foot">${bedBtn('play', `${ICONS.play}<span>Open</span>`, 'primary launch-btn')}</div></div></div>`);
+  }
+  note.hidden = b.support.ok && !b.error;
+  note.textContent = b.support.ok ? b.error : 'Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.';
+  if (!b.support.ok) return bedPut('bedrockBody', '');
+  const top = b.task && !b.task.version ? banner(`${esc(b.task.phase || 'Working')}.`, b.task.total ? `${fmtMB(b.task.done)} of ${fmtMB(b.task.total)}.` : '')
+    : !b.ready ? banner('Set up Bedrock to play.', 'Apsis needs to install a few things first.')
+    : !b.store ? banner('Sign in to the Microsoft Store.', 'Needed to download the game with your licence.')
+    : !b.xbox ? banner('Sign in to Xbox.', 'For servers, Realms and friends. Single player works without it.') : '';
+  const list = [...b.versions].sort((x, y) => (y.lastPlayedAt - x.lastPlayedAt) || (y.installed || y.partial) - (x.installed || x.partial)); // the rest stays newest first
+  const pinned = list.filter((v) => v.pinned), own = list.filter((v) => v.installed || v.partial || v.version === b.task?.version).length, shown = bedAll ? list : list.slice(0, Math.max(6, own));
+  bedPut('bedrockBody', `${top}
+    <h2 class="section-title">Pinned</h2>
+    <div class="pinned-grid">${pinned.length ? pinned.map((v) => bedHero(b, v)).join('') : '<div class="empty">Star a version below to pin it here.</div>'}</div>
+    <div class="section-row"><h2 class="section-title">All versions</h2>${list.length > shown.length || bedAll ? bedBtn('all', bedAll ? 'Show fewer' : `Show all ${list.length}`, 'small') : ''}</div>
+    <div class="profile-list">${shown.map((v) => bedRow(b, v)).join('') || '<div class="empty">No versions found. Check your internet connection.</div>'}</div>`);
+}
+
+// Settings page: setup, sign-ins and options.
+function bedStep(done, title, text, buttons) {
+  return `<div class="bed-step${done ? ' done' : ''}"><span class="bed-dot">${done ? '✓' : ''}</span>
+    <div class="bed-text"><b>${title}</b><p class="muted">${text}</p></div>${buttons}</div>`;
+}
+function drawBedSetup(b) {
+  $('bedrockCard').hidden = b.platform !== 'darwin';
+  if (!b.support.ok) return bedPut('bedrockSetup', '<p class="muted">Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.</p>');
+  const t = b.task, off = Boolean(t || b.game);
+  const work = b.code
+    ? `<div class="bed-work"><div class="bed-text"><b>Enter this code on Microsoft’s page</b><p class="bed-code">${esc(b.code.code)}</p><p class="muted small">Only enter a code you asked for yourself, here in Apsis.</p></div>${bedBtn('codePage', 'Copy code and open page', 'primary')}${bedBtn('cancel', 'Cancel', 'small')}</div>`
+    : t && !t.version ? `<div class="bed-work"><div class="bed-text"><b>${esc(t.phase || 'Working')}</b>${t.total ? `<div class="progress"><i style="transform:scaleX(${bedShare(t)})"></i></div><p class="muted small">${fmtMB(t.done)} of ${fmtMB(t.total)}</p>` : '<p class="muted small">This can take a moment. You can use the rest of Apsis meanwhile.</p>'}</div>${bedBtn('cancel', 'Cancel', 'small', t.kind === 'signout')}</div>` : '';
+  bedPut('bedrockSetup', `${b.error ? `<p class="error">${esc(b.error)}</p>` : ''}${work}
+    ${bedStep(b.ready, 'Set up', b.ready ? 'Installed.' : `Downloads the engine that runs the Windows game on a Mac: ${fmtMB(b.setupSize)}, about ${(b.setupDisk / 1e9).toFixed(1)} GB once installed. Your Mac has ${(b.free / 1e9).toFixed(1)} GB free.`, b.ready ? '' : bedBtn('setup', 'Set up', 'primary', off))}
+    ${bedStep(b.store, 'Microsoft Store', b.store ? 'Signed in. Used to download the game with your licence.' : 'Sign in with the account that owns Minecraft for Windows.', b.store ? bedBtn('signOutStore', 'Sign out', 'small', off) : bedBtn('storeSignIn', 'Sign in', b.ready ? 'primary' : '', off || !b.ready))}
+    ${bedStep(Boolean(b.xbox), 'Xbox', b.xbox ? `Signed in${b.xbox.name ? ` as ${esc(b.xbox.name)}` : ''}. Used for servers, Realms and friends.` : 'For servers, Realms and friends. Use the same Microsoft account.', b.xbox ? bedBtn('signOutXbox', 'Sign out', 'small', off) : bedBtn('xboxSignIn', 'Sign in', b.ready && b.store ? 'primary' : '', off || !b.ready))}
+    <div class="bed-more"><label class="toggle-row"><input type="checkbox" id="bedRetina"${b.retina ? ' checked' : ''}${off ? ' disabled' : ''} /> <span>Retina resolution <small class="muted">(sharper, but slower; used from the next start)</small></span></label><span class="spacer"></span>
+      ${bedBtn('mods', 'Bedrock mods', 'small')}${bedBtn('worlds', 'Worlds folder', 'small')}${bedBtn('logs', 'Logs', 'small')}</div>
+    <p class="muted small">You need to own Minecraft for Windows (it comes with Java &amp; Bedrock for PC) and be online when you start it. The engine is made by the Blockintosh, Wine and xodus projects, not by Apsis or Mojang. Controllers may not work yet.</p>`);
+}
+
+function bedSettings() { showView('settings'); $('bedrockCard').scrollIntoView({ block: 'start' }); }
+$('bedSettings').addEventListener('click', bedSettings);
+$('bedrockSetup').addEventListener('change', (e) => {
   if (e.target.id === 'bedRetina') api.bedrock.setRetina(e.target.checked).catch((x) => toast(x.message, true));
 });
-$('bedrockBody').addEventListener('click', async (e) => {
+for (const part of ['bedrockBody', 'bedrockSetup']) $(part).addEventListener('click', async (e) => {
   const el = e.target.closest('[data-bed]');
   if (!el) return;
   const act = el.dataset.bed, val = el.dataset.val, label = bed.versions?.find((x) => x.version === val)?.label;
@@ -174,9 +227,11 @@ $('bedrockBody').addEventListener('click', async (e) => {
     signOutStore: () => api.bedrock.signOut('store'), signOutXbox: () => api.bedrock.signOut('xbox'),
     codePage: async () => { await navigator.clipboard.writeText(bed.code.code); await api.bedrock.codePage(); },
     install: () => api.bedrock.install(val), remove: () => api.bedrock.remove(val), play: () => api.bedrock.play(val), stop: () => api.bedrock.stop(),
-    cancel: () => api.bedrock.cancel(), worlds: () => api.bedrock.folder('worlds'), customise: () => showView('mods'), logs: () => api.bedrock.folder('logs'),
+    pin: async () => drawBedrock(await api.bedrock.pin(val, true)), unpin: async () => drawBedrock(await api.bedrock.pin(val, false)),
+    all: () => { bedAll = !bedAll; drawBedPlay(bed); }, settings: bedSettings, mods: () => { setEdition('bedrock'); showView('mods'); },
+    cancel: () => api.bedrock.cancel(), worlds: () => api.bedrock.folder('worlds'), logs: () => api.bedrock.folder('logs'),
   }[act];
-  // Long jobs show their problem in the note above; the rest pop up.
+  // Long jobs show their problem on the page; the rest pop up.
   try { await run(); } catch (x) { if (bed?.error !== x.message) toast(x.message, true); }
 });
 api.bedrock.onState(drawBedrock);
@@ -205,6 +260,7 @@ function avatarHtml(acc, cls = '') {
   return `<div class="avatar ${cls}">${ICONS.user}</div>`;
 }
 function renderAccount() {
+  renderFriends();
   const a = account.active;
   $('accountChip').innerHTML = a
     ? `${avatarHtml(a)}<div class="who"><small>Playing as</small><span>${esc(a.name)}</span></div>`
@@ -1515,7 +1571,6 @@ $('updateInstall').addEventListener('click', () => api.updates.install().catch((
 // ---------- Friends ----------
 let fr = null; // friends state from the main process
 let chatWith = null;
-let renaming = false;
 let friendsOpen = false;
 const faceColor = (id) => `hsl(${[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) * 137 % 360} 45% 42%)`;
 const friendStatus = (f) => (f.state === 'received' ? 'Wants to be friends' : f.state === 'sent' ? 'Request sent'
@@ -1534,10 +1589,16 @@ function renderFriends(s = fr) {
   $('friendsBadge').hidden = !badge;
   $('friendsBadge').textContent = badge > 99 ? '99+' : badge;
   const known = Boolean(s.me);
-  $('friendsMe').hidden = !known || renaming;
-  $('friendsSetup').hidden = !(s.status === 'needs-name' || renaming);
-  $('friendsNameCancel').hidden = !renaming;
-  $('friendsMain').hidden = !known || renaming;
+  $('friendsMe').hidden = !known;
+  const mc = account.active?.name; // your name here is your Minecraft name
+  $('friendsSetup').hidden = s.status !== 'needs-name';
+  $('friendsSetupTitle').textContent = mc ? `Join as ${mc}` : 'Sign in to use Friends';
+  $('friendsSetupText').textContent = mc ? 'Friends find you by your Minecraft username or by your friend code.' : 'Your name in Friends is your Minecraft username, so sign in with your Microsoft account first.';
+  $('friendsJoin').textContent = mc ? 'Join Friends' : 'Sign in with Microsoft';
+  const mine = s.me?.username.toLowerCase().replace(/_[2-9]$/, ''), name = mc?.toLowerCase();
+  $('friendsRename').hidden = !mc || !known || s.me.username.toLowerCase() === name || (mine !== s.me.username.toLowerCase() && name.startsWith(mine));
+  $('friendsRename').textContent = `Change name to ${mc}`;
+  $('friendsMain').hidden = !known;
   const note = s.status === 'error' ? s.error : s.status === 'connecting' ? 'Connecting…'
     : s.mode === 'demo' ? "Offline demo with made-up friends. To use it for real, add your Supabase address and key in src/config.js (see docs/DEVELOPMENT.md)." : '';
   $('friendsNote').hidden = !note;
@@ -1623,17 +1684,20 @@ $('chatRemove').addEventListener('click', async () => {
   disarmRemove();
   try { await api.friends.remove(chatWith); } catch (err) { toast(err.message, true); }
 });
-$('friendsSetup').addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function joinFriends(btn) {
+  if (!account.active) return msLogin();
   $('friendsNameError').hidden = true;
+  btn.disabled = true;
   try {
-    const s = await api.friends.setUsername($('friendsName').value);
-    renaming = false;
-    renderFriends({ ...fr, ...s });
-  } catch (err) { $('friendsNameError').textContent = err.message; $('friendsNameError').hidden = false; }
-});
-$('friendsRename').addEventListener('click', () => { renaming = true; $('friendsName').value = fr.me.username; renderFriends(); $('friendsName').focus(); });
-$('friendsNameCancel').addEventListener('click', () => { renaming = false; renderFriends(); });
+    const s = await api.friends.join();
+    renderFriends(s);
+    if (s.me && s.me.username.toLowerCase() !== account.active.name.toLowerCase()) toast(`Someone already uses ${account.active.name} in Friends, so you're ${s.me.username}.`);
+  } catch (err) {
+    if ($('friendsSetup').hidden) toast(err.message, true);
+    else { $('friendsNameError').textContent = err.message; $('friendsNameError').hidden = false; }
+  } finally { btn.disabled = false; }
+}
+for (const id of ['friendsJoin', 'friendsRename']) $(id).addEventListener('click', (e) => joinFriends(e.currentTarget));
 $('friendsCode').addEventListener('click', () => navigator.clipboard.writeText(fr.me.code).then(() => toast('Friend code copied')));
 $('friendsHideServer').addEventListener('change', () => api.friends.setHideServer($('friendsHideServer').checked).then(renderFriends));
 api.friends.onState(renderFriends);

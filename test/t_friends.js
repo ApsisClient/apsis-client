@@ -95,7 +95,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const box = new Map(); const a = client(box), b = client();
   await a.start(); await b.start(); assert.equal(a.state.status, 'needs-name'); assert.equal(box.size, 0); ok('no account is made until a username is picked');
-  await a.setUsername('Nova'); await b.setUsername('Comet'); assert.equal(a.state.status, 'ready'); await assert.rejects(b.setUsername('nova'), /taken/); await assert.rejects(a.add('nobody'), /No one/);
+  await a.setUsername('Nova'); await b.setUsername('Comet'); assert.equal(a.state.status, 'ready'); await assert.rejects(b.setUsername('nova'), /taken/); await b.useMinecraftName('Nova'); assert.equal(b.state.me.username, 'Nova_2'); await b.useMinecraftName('Comet'); assert.equal(b.state.me.username, 'Comet'); await assert.rejects(b.useMinecraftName(''), /Sign in/); await assert.rejects(a.add('nobody'), /No one/);
   await a.add(b.state.me.code.toLowerCase().replace(/^(.{4})/, '$1-')); await b.refresh(); assert.deepEqual(b.events, ['request Nova']);
   const an = () => b.state.friends[0], bn = () => a.state.friends[0]; await assert.rejects(a.send(bn().id, 'early'), /only message friends/);
   await b.accept(an().id); await a.refresh(); assert.equal(bn().state, 'friend'); ok('add by friend code, get notified, accept');

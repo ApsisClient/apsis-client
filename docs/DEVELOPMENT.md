@@ -91,7 +91,7 @@ All of them share `client-mods/core` (Java 8): the modules, HUD layout, Right-Sh
 
 ## Bedrock Edition
 
-**Play → Bedrock** (the Java | Bedrock switch at the top right) installs and runs Minecraft Bedrock (the Windows version) on an Apple Silicon Mac with macOS 15+ and Rosetta. No other launcher is needed.
+**Play → Bedrock** (the Java | Bedrock switch at the top right) installs and runs Minecraft Bedrock (the Windows version) on an Apple Silicon Mac with macOS 15+ and Rosetta. No other launcher is needed. The setup and sign-ins below are in **Settings → Bedrock**; the Play page lists the versions.
 
 1. **Set up** downloads the engine (814 MB, from the Blockintosh release) and `xodus-cli` (7 MB), both checked against fixed SHA-256 sums, and prepares a private Windows folder.
 2. **Microsoft Store** sign-in (in xodus-cli's own window) is for downloading and unlocking the game with your licence. **Xbox** sign-in (a code on Microsoft's page) is for servers, Realms and friends.
@@ -116,7 +116,7 @@ Nothing is injected into the game, so in-game mods that need code (keystrokes, C
 
 ## Friends
 
-The **Friends** page in the launcher and the **Friends** tab in the Right-Shift menu show who's online and which version or server they're on, and hold direct messages. Add people by username or friend code; both sides have to agree. *Hide which server I'm on* shows "Multiplayer" instead. Without the setup below it runs as an offline demo with made-up friends.
+The **Friends** page in the launcher and the **Friends** tab in the Right-Shift menu show who's online and which version or server they're on, and hold direct messages. Your name there is your Minecraft username (with a number added if someone already has it). The launcher takes it from the signed-in account; the server only checks that names are unique. Add people by username or friend code; both sides have to agree. *Hide which server I'm on* shows "Multiplayer" instead. Without the setup below it runs as an offline demo with made-up friends.
 
 **Setup (once, about 5 minutes, free):**
 

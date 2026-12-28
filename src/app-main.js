@@ -507,6 +507,7 @@ handle('bedrock:codePage', () => bedrock.openCodePage());
 handle('bedrock:signOut', (kind) => bedrock.signOut(kind === 'store' ? 'store' : 'xbox'));
 handle('bedrock:install', (version) => bedrock.install(String(version)));
 handle('bedrock:remove', (version) => bedrock.remove(String(version)));
+handle('bedrock:pin', (version, on) => bedrock.pin(String(version), on === true));
 handle('bedrock:cancel', () => bedrock.cancel());
 handle('bedrock:play', (version) => (process.platform === 'win32' ? shell.openExternal('minecraft://') : bedrock.play(String(version))));
 handle('bedrock:stop', () => bedrock.stop());
@@ -520,7 +521,7 @@ handle('bedrock:folder', async (kind) => { const err = await shell.openPath(bedr
 
 // Friends
 handle('friends:state', () => friendsView());
-handle('friends:username', (name) => friends.setUsername(name));
+handle('friends:join', async () => { await friends.useMinecraftName(auth.status().active?.name); return friendsView(); }); // the name never comes from the page
 handle('friends:add', (h) => friends.add(h));
 handle('friends:accept', (id) => friends.accept(String(id)));
 handle('friends:remove', (id) => friends.remove(String(id)));

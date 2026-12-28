@@ -27,11 +27,11 @@ To add another account, go to **Settings → Microsoft account → Add account**
 
 You need an Apple Silicon Mac (M1 or newer) with macOS 15 or newer, and an account that owns Minecraft for Windows. On Windows, you don't need these steps: Apsis opens the normal Minecraft for Windows.
 
-1. Open **Play** and switch to **Bedrock** at the top right.
+1. Open **Settings** and find **Bedrock**.
 2. Next to **Set up**, click **Set up** and wait for the download.
 3. Next to **Microsoft Store**, click **Sign in**. This lets Apsis download the game you own.
 4. Next to **Xbox**, click **Sign in**, then **Copy code and open page**. Paste the code on Microsoft's page, and use the same account. You need this for servers, Realms and friends.
-5. Choose a version, click **Download**, then **Play**.
+5. Open **Play**, switch to **Bedrock** at the top right, click **Download** next to a version, then **Play**.
 
 Only enter a code that you asked for yourself in Apsis.
 
@@ -99,7 +99,7 @@ Use your own application for this. Discord only lets the application's owner and
 
 You don't need another account.
 
-1. Open **Friends**, pick a username and click **Save**.
+1. Sign in with Microsoft if you haven't yet, open **Friends** and click **Join Friends**. Your name there is your Minecraft username.
 2. Type a friend's username or friend code and click **Add**.
 3. Your friend opens **Friends** and clicks **Accept**.
 

@@ -115,6 +115,7 @@ contextBridge.exposeInMainWorld('companion', {
     signOut: (kind) => call('bedrock:signOut', kind),
     install: (version) => call('bedrock:install', version),
     remove: (version) => call('bedrock:remove', version),
+    pin: (version, on) => call('bedrock:pin', version, on),
     cancel: () => call('bedrock:cancel'),
     play: (version) => call('bedrock:play', version),
     stop: () => call('bedrock:stop'),
@@ -130,7 +131,7 @@ contextBridge.exposeInMainWorld('companion', {
   },
   friends: {
     state: () => call('friends:state'),
-    setUsername: (name) => call('friends:username', name),
+    join: () => call('friends:join'),
     add: (handle) => call('friends:add', handle),
     accept: (id) => call('friends:accept', id),
     remove: (id) => call('friends:remove', id),
