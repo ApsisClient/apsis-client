@@ -37,13 +37,12 @@ function copyFd(fd, dest) {
 }
 
 /**
- * Links every entry of the game folder, then makes real folders only where an unlocked or restyled file has to go.
- * `skin` is a folder with changed copies of game files; only files the game already has are replaced.
+ * Links every entry of the game folder, then makes real folders only where an unlocked file has to go.
  */
-function mirror(gameDir, stage, files, skin = '') {
+function mirror(gameDir, stage, files) {
   const link = (from, to) => { for (const n of fs.readdirSync(from)) fs.symlinkSync(path.join(from, n), path.join(to, n)); };
   link(gameDir, stage);
-  const open = (rel) => {
+  for (const { fd, rel } of files) {
     let at = '';
     for (const part of path.dirname(rel).split('/').filter((p) => p !== '.')) {
       at = path.join(at, part);
@@ -51,21 +50,9 @@ function mirror(gameDir, stage, files, skin = '') {
       if (fs.lstatSync(here, { throwIfNoEntry: false })?.isSymbolicLink()) { fs.unlinkSync(here); fs.mkdirSync(here, 0o700); link(path.join(gameDir, at), here); }
       else fs.mkdirSync(here, { recursive: true, mode: 0o700 });
     }
-    return path.join(stage, rel);
-  };
-  for (const { fd, rel } of files) {
-    const dest = open(rel);
+    const dest = path.join(stage, rel);
     fs.rmSync(dest, { force: true });
     copyFd(fd, dest);
-  }
-  const locked = new Set(files.map((x) => x.rel));
-  for (const e of skin && fs.existsSync(skin) ? fs.readdirSync(skin, { recursive: true, withFileTypes: true }) : []) {
-    if (!e.isFile()) continue;
-    const from = path.join(e.parentPath, e.name), rel = path.relative(skin, from);
-    if (locked.has(rel) || !fs.existsSync(path.join(gameDir, rel))) continue;
-    const dest = open(rel);
-    fs.unlinkSync(dest);
-    fs.symlinkSync(from, dest);
   }
 }
 
@@ -117,7 +104,7 @@ async function main() {
   const disk = ramDisk(files.reduce((n, x) => n + fs.fstatSync(x.fd).size, 0));
   let code = 1;
   try {
-    mirror(gameDir, disk.dir, files, env.APSIS_SKIN);
+    mirror(env.APSIS_SKIN || gameDir, disk.dir, files); // the restyled clone, when there is one
     const exe = path.join(disk.dir, game.rel);
     raiseStack(exe);
     const childEnv = { ...env, HOME: env.APSIS_HOME || env.HOME };

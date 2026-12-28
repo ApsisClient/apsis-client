@@ -2,6 +2,7 @@
 // from its makers' own release when the player clicks Set up, checked against a fixed SHA-256, and run as a separate program.
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { download, run } = require('./tools');
 
 // Wine for Windows programs, Direct3D 12 on Metal and the Xbox runtime, from the Blockintosh project.
@@ -61,4 +62,44 @@ async function install(f, { signal, onProgress, engine = ENGINE, store = STORE }
   }
 }
 
-module.exports = { ENGINE, STORE, install, engineReady, storeReady };
+/**
+ * The Dock and the menu bar take a program's name and icon from the app its file really is in. The engine hands over from
+ * its outer starter to a second one, lib/wine/x86_64-unix/wine, which isn't in any app and so shows as plain "wine".
+ * So this makes `face` in the engine folder: a clone of the engine (macOS clones share their contents, it takes hardly
+ * any space) whose second starter sits in an app called "Apsis Bedrock". The engine stays as its makers signed it.
+ * Answers with the starter to use: the engine's own one if anything here doesn't work.
+ */
+const FACE = 'Apsis Bedrock', FACE_REV = '1';
+const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+function starter(f) {
+  const dir = path.join(f.engine, 'face'), copy = path.join(dir, 'engine'), at = path.join(dir, `${FACE}.app`, 'Contents'), wine = path.join(at, 'MacOS', 'wine');
+  const want = `${ENGINE.rev} ${FACE_REV}`, second = path.join('lib', 'wine', 'x86_64-unix', 'wine');
+  if (readRev(dir) === want && fs.existsSync(wine)) return wine;
+  const sh = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    for (const d of ['MacOS', 'Resources']) fs.mkdirSync(path.join(at, d), { recursive: true });
+    sh('/bin/cp', '-c', '-R', fs.realpathSync(f.wineRoot), copy);
+    const own = path.join(copy, second);
+    fs.copyFileSync(own, wine);
+    fs.rmSync(own); fs.symlinkSync(wine, own);
+    for (const n of ['lib', 'share', 'libexec']) if (fs.existsSync(path.join(copy, n))) fs.symlinkSync(path.join(copy, n), path.join(at, n));
+    fs.symlinkSync('MacOS', path.join(at, 'bin'));
+    fs.symlinkSync(path.join(path.dirname(own), 'ntdll.so'), path.join(at, 'MacOS', 'ntdll.so')); // it looks for this beside itself
+    for (const n of fs.readdirSync(path.join(copy, 'MacOS'))) if (n !== 'wine') fs.symlinkSync(path.join(copy, 'MacOS', n), path.join(at, 'MacOS', n));
+    const icon = [path.join(process.resourcesPath || '', 'icon.icns'), path.join(__dirname, '..', '..', '..', 'assets', 'brand', 'apsis.icns')].find((x) => fs.existsSync(x));
+    if (icon) fs.writeFileSync(path.join(at, 'Resources', 'Apsis.icns'), fs.readFileSync(icon));
+    const keys = { CFBundleName: FACE, CFBundleDisplayName: FACE, CFBundleExecutable: 'wine', CFBundleIdentifier: 'dev.apsis.client.bedrock', CFBundlePackageType: 'APPL', CFBundleShortVersionString: '1.0', CFBundleVersion: FACE_REV, CFBundleIconFile: 'Apsis', NSPrincipalClass: 'WineApplication', LSUIElement: '1', LSApplicationCategoryType: 'public.app-category.games', LSMinimumSystemVersion: '15.0' };
+    fs.writeFileSync(path.join(at, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>${Object.entries(keys).map(([k, v]) => `<key>${k}</key><string>${v}</string>`).join('')}<key>BlockintoshPreserveApplicationIcon</key><true/><key>LSArchitecturePriority</key><array><string>x86_64</string></array></dict></plist>\n`);
+    // Signed on this Mac, with the same permissions the engine's makers gave their starter.
+    const rights = path.join(dir, 'rights.plist');
+    fs.writeFileSync(rights, sh('/usr/bin/codesign', '-d', '--entitlements', '-', '--xml', path.join(f.wineRoot, second)));
+    sh('/usr/bin/codesign', '--force', '--sign', '-', '--options', 'runtime', '--entitlements', rights, path.join(dir, `${FACE}.app`));
+    if (!/^wine-/.test(sh(wine, '--version'))) throw new Error('It does not start.');
+    try { sh(LSREGISTER, '-f', path.join(dir, `${FACE}.app`)); } catch { /* the Mac notices later */ }
+    fs.writeFileSync(path.join(dir, '.rev'), want);
+    return wine;
+  } catch (e) { starter.error = e; fs.rmSync(dir, { recursive: true, force: true }); return f.wine; }
+}
+
+module.exports = { starter, ENGINE, STORE, install, engineReady, storeReady };

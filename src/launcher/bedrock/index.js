@@ -142,7 +142,7 @@ class Bedrock extends EventEmitter {
     return this.job('remove', { phase: 'Deleting' }, async () => {
       if (!/^\d+(\.\d+){2,3}$/.test(version)) throw new Error('Unknown version.');
       this.idle();
-      await fs.promises.rm(this.f.game(version), { recursive: true, force: true });
+      for (const d of [this.f.game(version), path.join(this.f.root, 'skin')]) await fs.promises.rm(d, { recursive: true, force: true }); // the restyled clone would keep the space in use
     });
   }
 
@@ -180,7 +180,7 @@ class Bedrock extends EventEmitter {
     fs.rmSync(f.status, { force: true });
     const env = {
       ...wine.gameEnv(f), ...custom.env(this.config.get().custom), ...store.cliEnv(f), APSIS_HOME: os.homedir(), APSIS_NODE: process.execPath, APSIS_STAGE: path.join(__dirname, 'stage.js'),
-      APSIS_WINE: f.wine, APSIS_WINESERVER: f.wineserver, APSIS_GAME: f.game(version), APSIS_STATUS: f.status, APSIS_SKIN: custom.skinFiles(f, this.config.get().custom),
+      APSIS_WINE: engine.starter(f), APSIS_WINESERVER: f.wineserver, APSIS_GAME: f.game(version), APSIS_STATUS: f.status, APSIS_SKIN: custom.skinFiles(f, this.config.get().custom),
     };
     if (session) {
       tools.writePrivate(f.session, JSON.stringify(session));

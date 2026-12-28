@@ -183,7 +183,7 @@ function standIns(f, dir, out) {
     assert.equal(custom.clean({ preset: 'constructor', crosshair: 'nope', lowFire: 'yes' }).preset, 'smooth'); assert.equal(custom.clean({ crosshair: 'nope' }).crosshair, false);
     assert.throws(() => custom.change({}, 'nope', true)); assert.throws(() => custom.change({}, 'crosshair', true)); assert.throws(() => custom.change({}, 'lowFire', 'yes'));
     assert.equal(custom.change({ hotbar: 'violet' }, 'lowFire', true).hotbar, 'violet');
-    assert.deepEqual(Object.keys(custom.env({ fps: false })), []); assert.equal(custom.env({ fps: true }).MTL_HUD_ENABLED, '1');
+    assert.deepEqual(Object.keys(custom.env({ fps: false })), []); assert.equal(custom.env({ fps: true }).MTL_HUD_ALIGNMENT, 'bottomleft'); assert.equal(custom.env({ fps: 'topright' }).MTL_HUD_ALIGNMENT, 'topright');
     const file = 'graphics_mode:2\r\ngfx_viewdistance:448\r\ngfx_msaa:1\r\ngfx_gamma:0.5\r\nname:a:b\r\n', w = (c) => custom.wanted(custom.clean(c));
     const one = custom.editOptions(file, w({ bright: true }));
     assert.equal(one.text, 'graphics_mode:1\r\ngfx_viewdistance:160\r\ngfx_msaa:1\r\ngfx_gamma:1\r\nname:a:b\r\n');
@@ -208,7 +208,7 @@ function standIns(f, dir, out) {
     assert.deepEqual(keys.clean({ clock: 'Q', gone: 'F6', fps: 'F7', lowFire: 'F7' }, N), { open: keys.MENU, fps: 'F7' });
     const v = custom.view({}, { clock: 'Alt+C' }); assert.equal(v.modules.find((m) => m.id === 'clock').key, '⌥C'); assert.equal(v.menuKey, keys.label(keys.MENU)); assert.equal(v.modules.find((m) => m.id === 'menu').key, ''); assert(!Object.hasOwn(N, 'open'));
     let r = custom.flip({ hearts: 'pink' }, 'hearts'); assert.deepEqual([r.on, r.custom.hearts, r.last.hearts], [false, false, 'pink']); r = custom.flip(r.custom, 'hearts', r.last); assert.deepEqual([r.on, r.custom.hearts], [true, 'pink']);
-    assert.equal(custom.flip({}, 'hotbar').custom.hotbar, 'violet'); assert.equal(custom.flip({}, 'clock').live, true); assert.throws(() => custom.flip({}, 'nope'));
+    assert.throws(() => custom.change({}, 'fps', true)); assert.equal(custom.flip({}, 'hotbar').custom.hotbar, 'violet'); assert.equal(custom.flip({}, 'clock').live, true); assert.throws(() => custom.flip({}, 'nope'));
     ok('keys: checked, never used twice, turn mods on and off');
   }
 
@@ -253,10 +253,10 @@ function standIns(f, dir, out) {
     assert.deepEqual(json(at('screens', 'ui/sign_screen.json')), { namespace: 'sign', a: { controls: [{ t: { $text_color: [0.9, 0.9, 1] } }, { u: { alpha: 0.5 } }] } });
     const files = custom.skinFiles(f, chosen), made2 = fs.readFileSync(path.join(files, 'data/gui/dist/hbui/menus-theme-1a.css'), 'utf8');
     assert.doesNotMatch(made2, /#3c8527/); assert.match(made2, /#7fff1f/); assert.match(made2, /rgba\(0,0,0,0\.4\)/); assert.match(made2, /url\(\/hbui\/assets\/pressable_a-1\.png\)/); assert(made2.endsWith('.gameplay{--panel:dark}'));
-    assert.notDeepEqual(px(path.join(files, 'data/gui/dist/hbui/assets/pressable_a-1.png')), [60, 133, 39, 255]); assert(!fs.existsSync(path.join(files, 'data/gui/dist/hbui/assets/photo-1.png')));
+    assert.notDeepEqual(px(path.join(files, 'data/gui/dist/hbui/assets/pressable_a-1.png')), [60, 133, 39, 255]); assert.deepEqual(px(path.join(files, 'data/gui/dist/hbui/assets/photo-1.png')), [60, 133, 39, 255]);
     assert.notDeepEqual(px(path.join(files, 'data/gui/dist/hbui/sheet-1.png'), 0), [60, 133, 39, 255]); assert.deepEqual(px(path.join(files, 'data/gui/dist/hbui/sheet-1.png'), 2), [60, 133, 39, 255], 'icons keep their colours');
     assert.equal(fs.readFileSync(path.join(hb, 'menus-theme-1a.css'), 'utf8'), css, 'the game itself is not changed'); assert.equal(custom.skinFiles(f, { screens: false }), '');
-    { const st = path.join(tmp, 'st2'); fs.mkdirSync(st); put(path.join(files, 'data', 'not-in-the-game.txt'), 'x'); stage.mirror(f.game(V), st, [], files); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/menus-theme-1a.css'), 'utf8'), made2); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/atlas.json'), 'utf8').length > 10, true); assert(!fs.existsSync(path.join(st, 'data', 'not-in-the-game.txt'))); assert(fs.existsSync(path.join(st, 'data', 'resource_packs', 'vanilla'))); assert.equal(fs.readFileSync(path.join(hb, 'menus-theme-1a.css'), 'utf8'), css); }
+    { const st = path.join(tmp, 'st2'); fs.mkdirSync(st); stage.mirror(files, st, []); assert(!fs.realpathSync(path.join(st, 'data/gui/dist/hbui/atlas.json')).startsWith(fs.realpathSync(f.game(V))), 'no way back to the original pages'); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/menus-theme-1a.css'), 'utf8'), made2); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/atlas.json'), 'utf8').length > 10, true); assert(fs.existsSync(path.join(st, 'data', 'resource_packs', 'vanilla'))); assert.equal(fs.readFileSync(path.join(hb, 'menus-theme-1a.css'), 'utf8'), css); }
     ok('screens: restyled copies, the game itself untouched');
 
     assert.deepEqual(custom.pull(f, chosen), custom.clean(chosen), 'nothing changed in the game');

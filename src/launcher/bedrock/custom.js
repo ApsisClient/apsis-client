@@ -21,7 +21,7 @@ const PRESETS = {
 };
 
 const MODULES = [
-  { id: 'fps', group: 'Performance', name: 'FPS counter', text: "Shows frames per second with the Mac's own counter.", env: { MTL_HUD_ENABLED: '1', MTL_HUD_ELEMENTS: 'FPS', MTL_HUD_ALIGNMENT: 'topleft', MTL_HUD_SCALE: '0.1' } },
+  { id: 'fps', group: 'Performance', name: 'FPS counter', text: "Frames per second, with the Mac's own counter. Pick a corner.", options: [{ id: 'bottomleft', name: 'Bottom left' }, { id: 'bottomright', name: 'Bottom right' }, { id: 'topright', name: 'Top right' }, { id: 'topleft', name: 'Top left' }], was: 'bottomleft', env: (at) => ({ MTL_HUD_ENABLED: '1', MTL_HUD_ELEMENTS: 'FPS', MTL_HUD_ALIGNMENT: at, MTL_HUD_SCALE: '0.1' }) },
   { id: 'clock', group: 'Overlay', name: 'Clock', text: 'The time, in a small box you can drag.', live: true },
   { id: 'playtime', group: 'Overlay', name: 'Play time', text: 'How long you have been playing, in the same box.', live: true },
   { id: 'menu', group: 'Look', name: 'Apsis menu', text: 'Apsis title and a starry sky behind the main menu.', on: true },
@@ -55,7 +55,7 @@ const NAMES = Object.fromEntries(MODULES.map((m) => [m.id, m.name]));
 function clean(saved = {}) {
   const c = { preset: Object.hasOwn(PRESETS, saved.preset) ? saved.preset : 'smooth' };
   for (const m of MODULES) {
-    const v = saved[m.id];
+    const v = saved[m.id] === true && m.was ? m.was : saved[m.id]; // `was`: from before it had options
     c[m.id] = m.options ? (m.options.some((o) => o.id === v) ? v : false) : typeof v === 'boolean' ? v : m.on === true;
   }
   return c;
@@ -84,7 +84,7 @@ function flip(saved, id, last = {}) {
   return { custom: { ...c, [id]: value }, last: c[id] && m.options ? { ...last, [id]: c[id] } : last, name: m.name, on: value !== false, live: m.live === true };
 }
 
-const env = (saved) => { const c = clean(saved); return Object.assign({}, ...MODULES.filter((m) => m.env && c[m.id]).map((m) => m.env)); };
+const env = (saved) => { const c = clean(saved); return Object.assign({}, ...MODULES.filter((m) => m.env && c[m.id]).map((m) => m.env(c[m.id]))); };
 
 /** Every game setting the choices ask for. */
 function wanted(c) {
@@ -131,8 +131,8 @@ function players(f) {
 }
 
 const skinDir = (f) => path.join(f.root, 'skin');
-/** The folder with changed game files for stage.js, or ''. */
-const skinFiles = (f, saved) => { const d = path.join(skinDir(f), 'files'); return clean(saved).screens && fs.existsSync(path.join(skinDir(f), 'made')) ? d : ''; };
+/** The restyled clone of the game for stage.js, or ''. */
+const skinFiles = (f, saved) => { const d = path.join(skinDir(f), 'game'); return clean(saved).screens && fs.existsSync(path.join(skinDir(f), 'made')) ? d : ''; };
 
 /** Answers with a list of problems to tell the player; the game can start either way. */
 async function apply(f, version, saved) {
@@ -143,8 +143,9 @@ async function apply(f, version, saved) {
     const failed = (await pack.build(f.game(version), version, dir, c, memo.built)).filter((p) => p.get(c));
     if (failed.length) notes.push(`Not possible with this Bedrock version: ${failed.map((p) => p.name).join(', ')}.`);
   } catch (e) { notes.push(`Couldn't update the Apsis packs: ${e.message}`); }
-  // The newer screens: recoloured copies of the game's own pages, put in place by stage.js.
-  if (c.screens) { try { if (!skin.web(f.game(version), version, skinDir(f))) notes.push("Some screens keep Minecraft's own look with this Bedrock version."); } catch (e) { fs.rmSync(skinDir(f), { recursive: true, force: true }); notes.push(`Couldn't restyle every screen: ${e.message}`); } }
+  // The newer screens: a clone of the game folder with recoloured pages, used by stage.js.
+  if (!c.screens) fs.rmSync(skinDir(f), { recursive: true, force: true });
+  else { try { if (!skin.web(f.game(version), version, skinDir(f))) notes.push("Some screens keep Minecraft's own look with this Bedrock version."); } catch (e) { fs.rmSync(skinDir(f), { recursive: true, force: true }); notes.push(`Couldn't restyle every screen: ${e.message}`); } }
   for (const p of all) {
     try {
       const text = fs.readFileSync(p.options, 'utf8'), r = editOptions(text, wanted(c), memo.options[p.id]);

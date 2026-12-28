@@ -1,11 +1,13 @@
 // The Apsis look for Bedrock's own screens. The game draws them in two ways: older ones from resource packs (the
-// "Apsis screens" pack below) and newer ones from web pages in data/gui. For those, recoloured copies are made on this
-// Mac from the player's own game, and stage.js puts them in place while the game runs. The game folder stays as it is.
+// "Apsis screens" pack below) and newer ones from web pages in data/gui. For those, the game runs from a clone of its folder in which the pages are
+// recoloured. macOS clones share their contents with the original, so this takes hardly any space, and the downloaded
+// game stays as it is. (Swapping single files isn't enough: the game follows links back to the real folder.)
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const png = require('./png');
 
-const REV = 1; // raise when the colours or lists below change
+const REV = 2; // raise when the colours or lists below change
 const WEB = path.join('data', 'gui', 'dist', 'hbui');
 
 // ---- colours, 0 to 255
@@ -45,14 +47,19 @@ function css(text) {
   return own ? `${out}.gameplay{${own[1]}}` : out;
 }
 
-/** Recoloured copies of the pages' style files and pictures in `out`. Answers false if this version has other pages. */
+/** Makes `out`/game, the restyled clone of the game folder. Answers false if this version has other pages. */
 function web(gameDir, version, out) {
   const from = path.join(gameDir, WEB), mark = path.join(out, 'made'), want = JSON.stringify([REV, version]);
   try { if (fs.readFileSync(mark, 'utf8') === want) return true; } catch { /* not made yet */ }
   fs.rmSync(out, { recursive: true, force: true });
+  const game = path.join(out, 'game');
   const names = fs.existsSync(from) ? fs.readdirSync(from) : [], themes = names.filter((n) => /^[\w.-]+\.css$/.test(n) && !n.startsWith('editor'));
   if (!themes.some((n) => n.startsWith('menus-theme'))) return false;
-  const put = (rel, body) => { const f = path.join(out, 'files', WEB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
+  // -c clones. Both folders are in Apsis's own data folder, so on the same disk.
+  fs.mkdirSync(out, { recursive: true });
+  execFileSync('/bin/cp', ['-c', '-R', `${fs.realpathSync(gameDir)}`, game], { stdio: 'ignore' });
+  for (const n of fs.readdirSync(game)) if (n.startsWith('.xodus')) fs.rmSync(path.join(game, n), { recursive: true, force: true });
+  const put = (rel, body) => { const f = path.join(game, WEB, rel); fs.rmSync(f, { force: true }); fs.writeFileSync(f, body); };
   for (const n of themes) put(n, css(fs.readFileSync(path.join(from, n), 'utf8')));
   for (const n of fs.readdirSync(path.join(from, 'assets'))) if (n.endsWith('.png') && isPart(n)) { try { put(`assets/${n}`, png.encode(paint(png.decode(fs.readFileSync(path.join(from, 'assets', n))), tint))); } catch { /* stays as it is */ } }
   for (const sheet of names.includes('atlas.json') ? JSON.parse(fs.readFileSync(path.join(from, 'atlas.json'), 'utf8')) : []) {

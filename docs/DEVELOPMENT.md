@@ -102,9 +102,11 @@ Everything is in `~/Library/Application Support/lunar-companion/bedrock`: `engin
 **Mods → Bedrock** has a graphics preset (Smooth by default: no Vibrant Visuals, up to 10 chunks) and modules. They're applied right before the game starts (`custom.js`):
 - settings in the game's `options.txt` (the first original is kept as `options.before-apsis.txt`; turning a module off puts the old value back, and changes made in the game are respected);
 - one resource pack per mod (`pack.js`), made on the Mac from the player's own game files and switched on for all worlds in `global_resource_packs.json`. All of them are installed, also the ones that are off, with their colours and shapes as the pack's own options;
-- the FPS counter, which is macOS's own Metal HUD.
+- the FPS counter, which is macOS's own Metal HUD. It can sit in any corner, but it's fixed when the game starts, so it also shows in menus.
 
-**Apsis screens** (`skin.js`) restyles the game's own screens. The older ones come from a resource pack with recoloured textures and lighter text. The newer ones are web pages in `data/gui/dist/hbui`: recoloured copies are made on the player's Mac in `bedrock/skin`, once per game version, and `stage.js` links them in place of the originals in the RAM disk. The downloaded game isn't changed.
+**Apsis screens** (`skin.js`) restyles the game's own screens. The older ones come from a resource pack with recoloured textures and lighter text. The newer ones are web pages in `data/gui/dist/hbui`: for those, `bedrock/skin/game` is a clone of the game folder with recoloured pages, made on the player's Mac once per game version, and `stage.js` runs the game from it. (An APFS clone shares its contents with the original, so it takes a few megabytes. Swapping only the changed files doesn't work: the game follows links back to the original folder.) The downloaded game isn't changed.
+
+**Name and icon** (`starter()` in `engine.js`): the Dock names a program after the app its file is in. `engine/face` holds a clone of the engine whose starter sits in `Apsis Bedrock.app`. If that can't be made, the game starts with the engine's own starter.
 
 **Keys** (`keys.js`): every module can have a key, which works while Bedrock runs. It turns the module on or off and shows a short message; all but the overlay modules are used from the next start.
 
