@@ -66,7 +66,15 @@ All of them share `client-mods/core` (Java 8): the modules, HUD layout, Right-Sh
 
 ## Bedrock Edition
 
-The **Bedrock** tab opens an app that can run Bedrock on a Mac (Blockintosh or Flarial) if it's in Applications, or links to its download page; on Windows it opens Minecraft for Windows. Apsis doesn't include or download the game or a Wine engine. You need a Microsoft account that owns Minecraft for Windows, Apple Silicon and macOS 15+. Apsis's in-game mods are Java Edition only. Code: `src/launcher/bedrock.js`.
+The **Bedrock** tab installs and runs Minecraft Bedrock (the Windows version) on an Apple Silicon Mac with macOS 15+ and Rosetta. No other launcher is needed.
+
+1. **Set up** downloads the engine (814 MB, from the Blockintosh release) and `xodus-cli` (7 MB), both checked against fixed SHA-256 sums, and prepares a private Windows folder.
+2. **Microsoft Store** sign-in (in xodus-cli's own window) is for downloading and unlocking the game with your licence. **Xbox** sign-in (a code on Microsoft's page) is for servers, Realms and friends.
+3. Choose a version, **Download**, **Play**. Every start checks the licence online.
+
+Everything is in `~/Library/Application Support/lunar-companion/bedrock`: `engine`, `store`, `games/<version>`, `windows` (worlds are inside), `logs`. The Xbox sign-in is encrypted with the Keychain and given to the game only while it runs. The Store sign-in is a private file that xodus-cli keeps in `store-account`; it isn't encrypted. Unlocked game files exist only in a RAM disk while you play.
+
+Apsis's in-game mods are Java Edition only. On Windows the tab opens Minecraft for Windows. Code: `src/launcher/bedrock/` (credits in its `NOTICE.md`). Tests with stand-ins: `ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_bedrock.js [--net]`.
 
 ## Friends
 

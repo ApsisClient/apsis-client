@@ -75,27 +75,94 @@ function showView(name) {
 }
 
 // ---------- Bedrock ----------
+let bed = null; // main process state
+let bedPick = ''; // version chosen in the list, before it's played or downloaded
+let bedDrawn = '';
+let bedLoading = false;
+
 async function renderBedrock() {
-  let b;
-  try { b = await api.bedrock.list(); } catch (e) { $('bedrockNote').textContent = e.message; $('bedrockNote').hidden = false; return; }
-  const win = b.platform === 'win32';
-  const any = b.apps.some((a) => a.installed);
-  $('bedrockNote').hidden = win || (b.supported && any);
-  $('bedrockNote').textContent = !b.supported ? 'Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.'
-    : 'Mojang has no Bedrock for Mac. These free apps run the Windows version. Get one, drag it to Applications, then come back here.';
-  $('bedrockFoot').hidden = win;
-  const card = (id, name, about, installed, version) => `<div class="bedrock-card">
-      <div class="bedrock-text"><h3>${esc(name)}${version ? ` <small class="muted">${esc(version)}</small>` : ''}</h3><p class="muted">${esc(about)}</p></div>
-      ${installed ? `<button class="btn primary" data-play="${id}">${ICONS.play}Open</button>` : `<button class="btn" data-page="${id}">${ICONS.external}Get it</button>`}
-    </div>`;
-  $('bedrockList').innerHTML = win ? card('windows', 'Minecraft for Windows', 'Opens the Bedrock Edition you have from the Microsoft Store.', true, '')
-    : b.supported ? b.apps.map((a) => card(a.id, a.name, a.about, a.installed, a.version)).join('') : '';
-  $('bedrockList').querySelectorAll('button').forEach((btn) => btn.addEventListener('click', async () => {
-    try { await (btn.dataset.play ? api.bedrock.play(btn.dataset.play) : api.bedrock.page(btn.dataset.page)); }
-    catch (e) { $('bedrockNote').textContent = e.message; $('bedrockNote').hidden = false; }
-  }));
+  if (bedLoading) return;
+  bedLoading = true;
+  try {
+    drawBedrock(await api.bedrock.state());
+    if (bed.support.ok) drawBedrock(await api.bedrock.refresh());
+  } catch (e) { toast(e.message, true); } finally { bedLoading = false; }
 }
-$('bedrockRefresh').addEventListener('click', renderBedrock);
+
+function bedStep(done, title, text, buttons) {
+  return `<div class="bedrock-card${done ? ' done' : ''}"><span class="bed-dot">${done ? '✓' : ''}</span>
+    <div class="bedrock-text"><h3>${title}</h3><p class="muted">${text}</p></div>${buttons}</div>`;
+}
+
+function drawBedrock(b) {
+  if (!b) return;
+  bed = b;
+  const note = $('bedrockNote'), body = $('bedrockBody');
+  const btn = (act, label, cls = '', off = false, val = '') => `<button class="btn ${cls}" data-bed="${act}" data-val="${esc(val)}"${off ? ' disabled' : ''}>${label}</button>`;
+  let html;
+  if (b.platform === 'win32') {
+    note.hidden = true;
+    html = `<div class="bedrock-card"><div class="bedrock-text"><h3>Minecraft for Windows</h3><p class="muted">Opens the Bedrock Edition you have from the Microsoft Store.</p></div>${btn('play', 'Open', 'primary')}</div>`;
+  } else if (!b.support.ok) {
+    note.hidden = false;
+    note.textContent = 'Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.';
+    html = '';
+  } else {
+    const t = b.task, busy = Boolean(t), v = b.versions.find((x) => x.version === bedPick) || b.versions.find((x) => x.version === b.selected);
+    note.hidden = !b.error;
+    note.textContent = b.error;
+    const pct = t?.total ? Math.min(100, (t.done / t.total) * 100) : 0;
+    const work = t && !b.code ? `<div class="bedrock-card bed-work"><div class="bedrock-text"><h3>${esc(t.phase || 'Working')}</h3>
+        ${t.total ? `<div class="progress"><i style="width:${pct.toFixed(1)}%"></i></div><p class="muted small">${fmtMB(t.done)} of ${fmtMB(t.total)}</p>` : '<p class="muted small">This can take a moment. You can use the rest of Apsis meanwhile.</p>'}
+      </div>${btn('cancel', 'Cancel', 'small', t.kind === 'remove' || t.kind === 'signout')}</div>` : '';
+    const code = b.code ? `<div class="bedrock-card bed-work"><div class="bedrock-text"><h3>Enter this code on Microsoft’s page</h3><p class="bed-code">${esc(b.code.code)}</p><p class="muted small">Only enter a code you asked for yourself, here in Apsis.</p></div>
+        ${btn('codePage', 'Copy code and open page', 'primary')}${btn('cancel', 'Cancel', 'small')}</div>` : '';
+    const steps = `<div class="bedrock-list">
+      ${bedStep(b.ready, 'Set up', b.ready ? 'Installed.' : `Downloads the engine that runs the Windows game on a Mac: ${fmtMB(b.setupSize)}, about ${(b.setupDisk / 1e9).toFixed(1)} GB once installed. Your Mac has ${(b.free / 1e9).toFixed(1)} GB free.`, b.ready ? '' : btn('setup', 'Set up', 'primary', busy))}
+      ${bedStep(b.store, 'Microsoft Store', b.store ? 'Signed in. Used to download the game with your licence.' : 'Sign in with the account that owns Minecraft for Windows.', b.store ? btn('signOutStore', 'Sign out', 'small', busy || b.game) : btn('storeSignIn', 'Sign in', b.ready ? 'primary' : '', busy || !b.ready))}
+      ${bedStep(Boolean(b.xbox), 'Xbox', b.xbox ? `Signed in${b.xbox.name ? ` as ${esc(b.xbox.name)}` : ''}. Used for servers, Realms and friends.` : 'For servers, Realms and friends. Use the same Microsoft account.', b.xbox ? btn('signOutXbox', 'Sign out', 'small', busy || b.game) : btn('xboxSignIn', 'Sign in', b.ready && b.store ? 'primary' : '', busy || !b.ready))}
+    </div>`;
+    const can = b.ready && b.store;
+    const main = b.game
+      ? `${btn('stop', 'Force quit', 'danger')}`
+      : v?.installed ? btn('play', 'Play', 'primary', busy || !b.ready, v.version) : btn('install', v?.partial ? 'Finish download' : 'Download', can ? 'primary' : '', busy || !can || !v, v?.version);
+    const play = `<div class="bedrock-card bed-play"><div class="bedrock-text"><h3>${b.game ? `Bedrock ${esc(b.versions.find((x) => x.version === b.game.version)?.label || '')} is running` : 'Bedrock Edition'}</h3>
+        <p class="muted">${b.game ? 'Quit from inside the game to save your world.' : !can ? 'Finish the steps above, then choose a version.' : v?.installed ? 'Ready to play.' : 'Downloads from Microsoft: about 2.1 GB.'}</p></div>
+        <select class="select" id="bedVersion" aria-label="Version"${busy || b.game ? ' disabled' : ''}>${b.versions.map((x) => `<option value="${esc(x.version)}"${x === v ? ' selected' : ''}>${esc(x.label)}${x.installed ? ' ✓' : ''}</option>`).join('')}</select>${main}</div>`;
+    const more = `<div class="bed-more"><label class="toggle-row"><input type="checkbox" id="bedRetina"${b.retina ? ' checked' : ''}${busy || b.game ? ' disabled' : ''} /> <span>Retina resolution <small class="muted">(sharper, but slower; used from the next start)</small></span></label><span class="spacer"></span>
+        ${v && (v.installed || v.partial) ? btn('remove', `Delete ${esc(v.label)}`, 'small danger', busy || b.game, v.version) : ''}${btn('worlds', 'Worlds folder', 'small')}${btn('logs', 'Logs', 'small')}</div>`;
+    const foot = '<p class="muted small">You need to own Minecraft for Windows (it comes with Java &amp; Bedrock for PC) and be online when you start it. The engine is made by the Blockintosh, Wine and xodus projects, not by Apsis or Mojang. Apsis mods work in Java Edition only. Controllers may not work yet.</p>';
+    html = code + work + (can ? play + more + steps : steps + play + more) + foot;
+  }
+  if (html === bedDrawn) return;
+  bedDrawn = html;
+  const focus = document.activeElement?.dataset?.bed;
+  body.innerHTML = html;
+  if (focus) body.querySelector(`[data-bed="${focus}"]`)?.focus();
+}
+
+$('bedrockBody').addEventListener('change', (e) => {
+  if (e.target.id === 'bedVersion') { bedPick = e.target.value; drawBedrock(bed); }
+  if (e.target.id === 'bedRetina') api.bedrock.setRetina(e.target.checked).catch((x) => toast(x.message, true));
+});
+$('bedrockBody').addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-bed]');
+  if (!el) return;
+  const act = el.dataset.bed, val = el.dataset.val, label = bed.versions?.find((x) => x.version === val)?.label;
+  if (act === 'remove' && !confirm(`Delete Bedrock ${label}?\n\nYour worlds and settings stay. You can download it again.`)) return;
+  if (act === 'stop' && !confirm('Force quit Bedrock?\n\nAnything not saved in the last moments is lost. Quit from inside the game if you can.')) return;
+  const run = {
+    setup: () => api.bedrock.setup(), storeSignIn: () => api.bedrock.storeSignIn(), xboxSignIn: () => api.bedrock.xboxSignIn(),
+    signOutStore: () => api.bedrock.signOut('store'), signOutXbox: () => api.bedrock.signOut('xbox'),
+    codePage: async () => { await navigator.clipboard.writeText(bed.code.code); await api.bedrock.codePage(); },
+    install: () => api.bedrock.install(val), remove: () => api.bedrock.remove(val), play: () => api.bedrock.play(val), stop: () => api.bedrock.stop(),
+    cancel: () => api.bedrock.cancel(), worlds: () => api.bedrock.folder('worlds'), logs: () => api.bedrock.folder('logs'),
+  }[act];
+  // Long jobs show their problem in the note above; the rest pop up.
+  try { await run(); } catch (x) { if (bed?.error !== x.message) toast(x.message, true); }
+});
+api.bedrock.onState(drawBedrock);
+api.bedrock.onNotice((t) => toast(t, true));
 
 // ---------- account ----------
 function avatarHtml(acc, cls = '') {

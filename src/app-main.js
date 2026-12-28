@@ -1,7 +1,7 @@
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
-const { app, BrowserWindow, ipcMain, globalShortcut, shell, screen, safeStorage, session, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, shell, screen, safeStorage, session, Notification, dialog } = require('electron');
 const store = require('./store');
 const { SpotifyClient } = require('./spotify');
 const { DiscordClient } = require('./discord');
@@ -10,7 +10,7 @@ const paths = require('./launcher/paths');
 const versions = require('./launcher/versions');
 const profiles = require('./launcher/profiles');
 const install = require('./launcher/install');
-const bedrock = require('./launcher/bedrock');
+const { Bedrock } = require('./launcher/bedrock');
 const java = require('./launcher/java');
 const mods = require('./launcher/mods');
 const auth = require('./launcher/auth');
@@ -42,6 +42,24 @@ const friends = new Friends({
     getItem: async (k) => (friendsSession ??= store.getSecret('friends') || {})[k] ?? null,
     setItem: async (k, v) => { friendsSession = { ...(friendsSession || store.getSecret('friends')), [k]: v }; store.setSecret('friends', friendsSession); },
     removeItem: async (k) => { friendsSession = { ...(friendsSession || store.getSecret('friends')) }; delete friendsSession[k]; store.setSecret('friends', friendsSession); },
+  },
+});
+// Bedrock Edition. The Xbox sign-in is encrypted like the others; in memory only if there's no Keychain.
+let xboxAccount;
+const bedrock = new Bedrock({
+  root: () => path.join(paths.dataDir(), 'bedrock'),
+  vault: {
+    get: () => (xboxAccount === undefined ? (xboxAccount = store.getSecret('bedrock-xbox')) : xboxAccount),
+    set: (v) => { xboxAccount = v; store.setSecret('bedrock-xbox', v); },
+  },
+  config: { get: () => store.getConfig().bedrock || {}, set: (patch) => store.setConfig({ bedrock: { ...store.getConfig().bedrock, ...patch } }) },
+  openUrl: (url) => shell.openExternal(url),
+  async pickFiles({ save, multiple, name, ext }) {
+    app.focus({ steal: true });
+    const filters = ext.length ? [{ name: 'Minecraft files', extensions: ext }] : [];
+    if (save) { const r = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('downloads'), name || 'Minecraft'), filters }); return r.canceled ? [] : [r.filePath]; }
+    const r = await dialog.showOpenDialog({ filters, properties: ['openFile', ...(multiple ? ['multiSelections'] : [])] });
+    return r.canceled ? [] : r.filePaths;
   },
 });
 let mainWin = null;
@@ -449,19 +467,22 @@ handle('spotify:openUrl', (url) => {
 });
 
 // Bedrock Edition
-handle('bedrock:list', () => bedrock.list());
-handle('bedrock:play', async (id) => {
-  if (process.platform === 'win32') return shell.openExternal('minecraft://');
-  const app = (await bedrock.list()).apps.find((a) => a.id === id && a.installed);
-  if (!app) throw new Error("That app isn't in your Applications folder any more.");
-  const err = await shell.openPath(app.path);
-  if (err) throw new Error(err);
-});
-handle('bedrock:page', (id) => {
-  const url = bedrock.page(String(id));
-  if (!url) throw new Error('Unknown app');
-  return shell.openExternal(url);
-});
+bedrock.on('state', (s) => broadcast('bedrock:state', s));
+bedrock.on('notice', (t) => broadcast('bedrock:notice', t));
+handle('bedrock:state', () => bedrock.view());
+handle('bedrock:refresh', () => bedrock.refresh());
+handle('bedrock:setup', () => bedrock.setup());
+handle('bedrock:storeSignIn', () => bedrock.storeSignIn());
+handle('bedrock:xboxSignIn', () => bedrock.xboxSignIn());
+handle('bedrock:codePage', () => bedrock.openCodePage());
+handle('bedrock:signOut', (kind) => bedrock.signOut(kind === 'store' ? 'store' : 'xbox'));
+handle('bedrock:install', (version) => bedrock.install(String(version)));
+handle('bedrock:remove', (version) => bedrock.remove(String(version)));
+handle('bedrock:cancel', () => bedrock.cancel());
+handle('bedrock:play', (version) => (process.platform === 'win32' ? shell.openExternal('minecraft://') : bedrock.play(String(version))));
+handle('bedrock:stop', () => bedrock.stop());
+handle('bedrock:retina', (on) => bedrock.setRetina(on));
+handle('bedrock:folder', async (kind) => { const err = await shell.openPath(bedrock.folder(kind)); if (err) throw new Error(err); });
 
 // Friends
 handle('friends:state', () => friendsView());
@@ -675,6 +696,7 @@ app.whenReady().then(async () => {
   spotify.init();
   discord.start();
   friends.start();
+  bedrock.resume();
 
   app.on('activate', () => {
     if (!mainWin) createMainWindow();
@@ -688,6 +710,7 @@ app.on('will-quit', (e) => {
     // Tell friends you went offline first (at most 1.5 s). Quitting again has to wait for this event to finish.
     e.preventDefault();
     signedOff = true;
+    bedrock.cancel(); // stop a download; a running game keeps going
     friends.stop().catch(() => {}).finally(() => setTimeout(() => app.quit(), 0));
     return;
   }
