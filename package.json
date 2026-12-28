@@ -1,8 +1,9 @@
 {
   "name": "lunar-companion",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "private": true,
   "description": "Apsis Client: a standalone Minecraft launcher and PvP/performance client (custom menus, HUD and PvP mods for Fabric 1.20-26.x and Forge 1.8.9/1.7.10, Forge and Fabric mod profiles, Modrinth mods, Lunar Client import) with a built-in Spotify player, for macOS and Windows",
+  "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

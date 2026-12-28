@@ -14,6 +14,10 @@ A standalone PvP/performance Minecraft client for macOS (Apple Silicon) and Wind
 
 *Apsis*: the point of an orbit nearest to or farthest from the body it circles. Not affiliated with Mojang, Microsoft, Spotify or Lunar Client.
 
+Apsis is open source under the [MIT licence](LICENSE). See [what it does with your data](PRIVACY.md) and [how to check it's safe](SECURITY.md).
+
+This repository has the source code. To just play, use the [downloads](https://github.com/ApsisClient/apsis-client-releases/releases/latest).
+
 ## Where things are
 
 | Folder | What's in it |
@@ -225,3 +229,7 @@ The media shortcuts can be turned off in Settings. While they're on, they replac
 - Other test scripts in `test/`: `t_updater.js` (signing, tampered updates, replacing the app), `t_friends.js` (the database's access rules in an in-memory Postgres, needs `@electric-sql/pglite`, and the real Supabase client), `t_auth.js` (sign-in persistence with a fake Keychain and Microsoft), `t_forge.js` (installs and boots Forge versions), `cdp.js` (drives a dev window over the DevTools port), `jp.sh` (javap against the game jars).
 - `scripts/fix-deps.js` (run on `postinstall`) and the `overrides` block in `package.json` work around two broken `@xmcl/unzip@2.2.0` publishes.
 - The app runs on Electron's bundled Node 24. Don't run the launcher modules under Node 26: its streams stall the zip library during Forge installs.
+
+## Licence
+
+[MIT](LICENSE). The programs that Bedrock on Mac downloads have their own licences, listed in [`NOTICE.md`](src/launcher/bedrock/NOTICE.md). Minecraft belongs to Mojang and Microsoft, and isn't included.
