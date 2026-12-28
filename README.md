@@ -1,8 +1,32 @@
+<div align="center">
+
+<img src="assets/brand/out/logo-256.png" width="110" alt="Apsis Client logo">
+
 # Apsis Client
+
+[Downloads](https://github.com/ApsisClient/apsis-client-releases/releases/latest) · [Java mods](#in-game-client-built-in-mods) · [Bedrock](#bedrock-edition) · [Friends](#friends) · [Publishing](#publishing-updates)
+
+<img src="docs/images/play.png" width="800" alt="The Play page with three Minecraft profiles">
+
+</div>
 
 A standalone PvP/performance Minecraft client for macOS (Apple Silicon) and Windows 10/11 (x64). It has its own launcher (any Mojang version, Fabric/Forge, Microsoft sign-in), a custom in-game main menu, built-in HUD and PvP mods, a Spotify player, and an always-on-top Mini-HUD. It doesn't need Lunar Client: it downloads and launches the game itself.
 
 *Apsis*: the point of an orbit nearest to or farthest from the body it circles. Not affiliated with Mojang, Microsoft, Spotify or Lunar Client.
+
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `src/` | The launcher: accounts, versions, mods, Bedrock, Friends, updates |
+| `renderer/` | The launcher's pages and the windows over the game |
+| `client-mods/` | The in-game Java mods, for Fabric and Forge |
+| `admin/` | The publish panel (only works with the token and signing key on the owner's Mac) |
+| `supabase/` | The database rules for Friends |
+| `scripts/`, `test/` | Building, releasing and testing |
+| `assets/`, `docs/` | Logo and artwork, README pictures |
+
+First time: install [Node.js](https://nodejs.org), then run `npm install` and `npm start`.
 
 ## Run, build and install
 
@@ -191,6 +215,7 @@ Apsis talks to the Discord desktop app over its local socket (`$TMPDIR/discord-i
 | ⌘⇧→ / Ctrl+Shift+→ | Next track |
 | ⌘⇧← / Ctrl+Shift+← | Previous track |
 | ⌘⇧Space / Ctrl+Shift+Space | Play / Pause |
+| ⌘⇧B (Mac) | Bedrock mod menu, while Bedrock runs |
 
 The media shortcuts can be turned off in Settings. While they're on, they replace ⌘⇧←/→ text selection in other apps. The Mini-HUD only opens from the sidebar switch or ⌘⇧M. Two settings, both off by default, open it when a game starts or flash it when you use a media shortcut.
 
