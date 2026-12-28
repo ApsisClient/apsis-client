@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1937 333">
+  <defs>
+    <linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4C8FF"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8C9CFF"/><stop offset="1" stop-color="#C08CFF"/></linearGradient>
+  </defs>
+  <image href="LOGO_DATA" x="70" y="-34" width="400" height="400"/>
+  <g font-family="Avenir Next, Helvetica Neue, sans-serif" font-weight="800" paint-order="stroke" stroke="#0B0C14" stroke-width="22" stroke-linejoin="round">
+    <text x="480" y="236" font-size="210" letter-spacing="14" fill="url(#t)" textLength="720" lengthAdjust="spacingAndGlyphs">APSIS</text>
+    <text x="1250" y="236" font-size="210" letter-spacing="6" font-weight="600" fill="url(#c)" textLength="620" lengthAdjust="spacingAndGlyphs">CLIENT</text>
+  </g>
+</svg>

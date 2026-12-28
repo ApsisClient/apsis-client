@@ -24,7 +24,6 @@
         <button class="nav-item active" data-view="play"><span data-icon="rocket"></span>Play</button>
         <button class="nav-item" data-view="mods"><span data-icon="puzzle"></span>Mods</button>
         <button class="nav-item" data-view="versions"><span data-icon="layers"></span>Versions</button>
-        <button class="nav-item" data-view="bedrock"><span data-icon="cube"></span>Bedrock</button>
         <button class="nav-item" data-view="friends"><span data-icon="users"></span>Friends<span class="nav-count" id="friendsBadge" hidden></span></button>
         <button class="nav-item" data-view="music"><span data-icon="music"></span>Music</button>
         <button class="nav-item" data-view="settings"><span data-icon="settings"></span>Settings</button>
@@ -59,6 +58,10 @@
             <h1>Play</h1>
             <p class="sub" id="playSub">Your profiles. Any Minecraft version, vanilla or modded.</p>
           </div>
+          <div class="segmented edition" role="tablist" aria-label="Minecraft edition">
+            <button role="tab" data-edition="java">Java</button>
+            <button role="tab" data-edition="bedrock">Bedrock</button>
+          </div>
           <div class="head-actions">
             <button class="btn primary" id="newProfile"><span data-icon="plus"></span>New profile</button>
           </div>
@@ -69,6 +72,7 @@
           <button class="btn primary" id="updateInstall">Update now</button>
         </div>
 
+        <div data-for="java">
         <div class="banner" id="signinBanner" hidden>
           <div id="signinBannerText"><strong>Sign in to play.</strong> Minecraft needs your Microsoft account. Your sign-in is stored encrypted by your system's keychain, and Apsis keeps it fresh in the background, so you only sign in once.</div>
           <button class="btn" id="bannerUnlock" hidden>Unlock</button>
@@ -82,6 +86,11 @@
           <h2 class="section-title">All profiles</h2>
         </div>
         <div class="profile-list" id="profileList"></div>
+        </div>
+        <div data-for="bedrock" hidden>
+          <p class="mods-note" id="bedrockNote" hidden></p>
+          <div id="bedrockBody"></div>
+        </div>
       </section>
 
       <!-- Versions -->
@@ -110,12 +119,17 @@
         <header class="view-head">
           <div>
             <h1>Mods</h1>
-            <p class="sub">Apsis modules, Modrinth mods and every jar in a profile's mods folder.</p>
+            <p class="sub" id="modsSub">Apsis modules, Modrinth mods and every jar in a profile's mods folder.</p>
+          </div>
+          <div class="segmented edition" role="tablist" aria-label="Minecraft edition">
+            <button role="tab" data-edition="java">Java</button>
+            <button role="tab" data-edition="bedrock">Bedrock</button>
           </div>
           <div class="head-actions">
             <button class="btn" id="modsLunar"><span data-icon="download"></span>Import Mods from Lunar Client</button>
           </div>
         </header>
+        <div data-for="java">
         <div class="toolbar mods-toolbar">
           <label class="select-wrap"><span class="muted small">Profile</span><select class="select" id="modsProfile"></select></label>
           <div class="chips" id="modsTabs">
@@ -138,20 +152,16 @@
         <div class="mtab" id="mtab-installed" hidden>
           <div class="mods-grid" id="mInstalled"></div>
         </div>
+        </div>
+        <div data-for="bedrock" hidden>
+          <p class="mods-note" id="bedModsNote" hidden></p>
+          <div id="bedPresets"></div>
+          <input class="search" id="bedFilter" placeholder="Filter Bedrock modules (e.g. crosshair, fire, water)" spellcheck="false" />
+          <div id="bedModules"></div>
+        </div>
       </section>
 
       <!-- Music: Spotify Control Panel -->
-      <section class="view" id="view-bedrock">
-        <header class="view-head">
-          <div>
-            <h1>Bedrock</h1>
-            <p class="sub">Play with friends on phones, consoles and Windows.</p>
-          </div>
-        </header>
-        <p class="mods-note" id="bedrockNote" hidden></p>
-        <div id="bedrockBody"></div>
-      </section>
-
       <section class="view" id="view-friends">
         <header class="view-head">
           <div>

@@ -482,6 +482,7 @@ handle('bedrock:cancel', () => bedrock.cancel());
 handle('bedrock:play', (version) => (process.platform === 'win32' ? shell.openExternal('minecraft://') : bedrock.play(String(version))));
 handle('bedrock:stop', () => bedrock.stop());
 handle('bedrock:retina', (on) => bedrock.setRetina(on));
+handle('bedrock:customise', (id, value) => bedrock.customise(String(id), value));
 handle('bedrock:folder', async (kind) => { const err = await shell.openPath(bedrock.folder(kind)); if (err) throw new Error(err); });
 
 // Friends

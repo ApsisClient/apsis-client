@@ -65,7 +65,7 @@ function baseEnv(f) {
 function gameEnv(f) {
   return {
     ...baseEnv(f),
-    WINEDEBUG: '-all,err+all,+loaddll',
+    WINEDEBUG: '-all,err+all',
     WINEDLLOVERRIDES: `d3d12,d3d12core,d3d11,dxgi,d3d10core,winemetal=b;amd_ags_x64=d;winemenubuilder.exe,mscoree,mshtml=d;gameinput=b;gameinputredist=n,b;xgameruntime,${DLLS.join(',')}=n,b`,
     CX_ACTIVE_GRAPHICS_BACKEND: 'dxmt',
     DXMT_RUNTIME_DIR: f.renderer,

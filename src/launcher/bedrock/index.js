@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const custom = require('./custom');
 const engine = require('./engine');
 const picker = require('./picker');
 const store = require('./store');
@@ -12,7 +13,7 @@ const wine = require('./wine');
 const xbox = require('./xbox');
 
 class Bedrock extends EventEmitter {
-  /** vault: get/set for the encrypted Xbox sign-in. config: get/set for { version, retina }. pickFiles: shows a file window. openUrl: opens a web page. */
+  /** vault: get/set for the encrypted Xbox sign-in. config: get/set for { version, retina, custom }. pickFiles: shows a file window. openUrl: opens a web page. */
   constructor({ root, vault, config, pickFiles, openUrl }) {
     super();
     Object.assign(this, { root, vault, config, pickFiles, openUrl });
@@ -53,7 +54,7 @@ class Bedrock extends EventEmitter {
       platform: process.platform, support: sup, free, setupSize: engine.ENGINE.size, setupDisk: engine.ENGINE.unpacked,
       ready: engine.engineReady(f) && engine.storeReady(f) && wine.ready(f),
       store: store.signedIn(f), xbox: v?.refresh ? { name: v.name || '' } : null, code: this.code,
-      versions, selected: selected?.version || '', retina: c.retina === true,
+      versions, selected: selected?.version || '', retina: c.retina === true, custom: custom.view(c.custom),
       task: this.task, game: this.game && { version: this.game.version, startedAt: this.game.startedAt }, error: this.error,
     };
   }
@@ -154,6 +155,8 @@ class Bedrock extends EventEmitter {
       await wine.stopAll(f); // helpers left from last time hold the settings files open
       this.finished();
       await wine.beforeGame(f, f.game(version), { retina: this.config.get().retina === true, onProgress });
+      onProgress({ phase: 'Applying your Apsis settings' });
+      try { for (const n of await custom.apply(f, version, this.config.get().custom)) this.emit('notice', n); } catch (e) { this.emit('notice', `Couldn't apply your Apsis settings: ${e.message}`); }
       let session = null;
       if (this.vault.get()?.refresh) {
         onProgress({ phase: 'Signing in to Xbox' });
@@ -175,7 +178,7 @@ class Bedrock extends EventEmitter {
     fs.writeFileSync(shim, '#!/bin/sh\nELECTRON_RUN_AS_NODE=1 APSIS_STAGE_RUN=1 exec "$APSIS_NODE" "$APSIS_STAGE"\n', { mode: 0o700 });
     fs.rmSync(f.status, { force: true });
     const env = {
-      ...wine.gameEnv(f), ...store.cliEnv(f), APSIS_HOME: os.homedir(), APSIS_NODE: process.execPath, APSIS_STAGE: path.join(__dirname, 'stage.js'),
+      ...wine.gameEnv(f), ...custom.env(this.config.get().custom), ...store.cliEnv(f), APSIS_HOME: os.homedir(), APSIS_NODE: process.execPath, APSIS_STAGE: path.join(__dirname, 'stage.js'),
       APSIS_WINE: f.wine, APSIS_WINESERVER: f.wineserver, APSIS_GAME: f.game(version), APSIS_STATUS: f.status,
     };
     if (session) {
@@ -258,6 +261,9 @@ class Bedrock extends EventEmitter {
   }
 
   setRetina(on) { this.config.set({ retina: on === true }); this.changed(); }
+
+  /** Used from the next start. */
+  customise(id, value) { this.config.set({ custom: custom.change(this.config.get().custom, id, value) }); this.changed(); return this.view(); }
 
   folder(kind) {
     if (kind === 'logs') return this.f.logs;

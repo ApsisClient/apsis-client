@@ -66,7 +66,7 @@ All of them share `client-mods/core` (Java 8): the modules, HUD layout, Right-Sh
 
 ## Bedrock Edition
 
-The **Bedrock** tab installs and runs Minecraft Bedrock (the Windows version) on an Apple Silicon Mac with macOS 15+ and Rosetta. No other launcher is needed.
+**Play → Bedrock** (the Java | Bedrock switch at the top right) installs and runs Minecraft Bedrock (the Windows version) on an Apple Silicon Mac with macOS 15+ and Rosetta. No other launcher is needed.
 
 1. **Set up** downloads the engine (814 MB, from the Blockintosh release) and `xodus-cli` (7 MB), both checked against fixed SHA-256 sums, and prepares a private Windows folder.
 2. **Microsoft Store** sign-in (in xodus-cli's own window) is for downloading and unlocking the game with your licence. **Xbox** sign-in (a code on Microsoft's page) is for servers, Realms and friends.
@@ -74,7 +74,12 @@ The **Bedrock** tab installs and runs Minecraft Bedrock (the Windows version) on
 
 Everything is in `~/Library/Application Support/lunar-companion/bedrock`: `engine`, `store`, `games/<version>`, `windows` (worlds are inside), `logs`. The Xbox sign-in is encrypted with the Keychain and given to the game only while it runs. The Store sign-in is a private file that xodus-cli keeps in `store-account`; it isn't encrypted. Unlocked game files exist only in a RAM disk while you play.
 
-Apsis's in-game mods are Java Edition only. On Windows the tab opens Minecraft for Windows. Code: `src/launcher/bedrock/` (credits in its `NOTICE.md`). Tests with stand-ins: `ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_bedrock.js [--net]`.
+**Mods → Bedrock** has a graphics preset (Smooth by default: no Vibrant Visuals, up to 10 chunks) and modules. They're applied right before the game starts (`custom.js`):
+- settings in the game's `options.txt` (the first original is kept as `options.before-apsis.txt`; turning a module off puts the old value back, and changes made in the game are respected);
+- the Apsis resource pack (`pack.js`), made on the Mac from the player's own game files and switched on for all worlds in `global_resource_packs.json`;
+- the FPS counter, which is macOS's own Metal HUD.
+
+Nothing is injected into the game, so in-game mods that need code (keystrokes, CPS, zoom) are Java Edition only. Settings are first applied on the second start, because the game creates its files on the first. On Windows the tab opens Minecraft for Windows. Code: `src/launcher/bedrock/` (credits in its `NOTICE.md`). Tests with stand-ins: `ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_bedrock.js [--net]`.
 
 ## Friends
 

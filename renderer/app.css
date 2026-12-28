@@ -581,3 +581,8 @@ button.friend:hover { background: var(--card); }
 .bed-work .progress { margin: 10px 0 6px; }
 .bed-code { font-family: 'Roboto Mono', monospace; font-size: 28px; letter-spacing: .14em; user-select: text; margin: 6px 0 !important; }
 .bed-more { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.edition { order: 3; width: 220px; flex: none; align-self: flex-start; margin-top: 12px; }
+.view-head:has(.edition) .head-actions { margin: 12px 0 0 auto; align-self: flex-start; align-items: center; min-height: 40px; }
+.module-card .select { flex: none; width: auto; max-width: 110px; }
+#bedPresets .module-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+#bedFilter { margin-top: 18px; width: min(420px, 100%); }

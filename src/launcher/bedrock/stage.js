@@ -32,6 +32,8 @@ function copyFd(fd, dest) {
       at += n;
     }
   } finally { fs.closeSync(out); }
+  // xodus keeps its nameless copy open until the game ends; emptying it gives hundreds of megabytes of memory back.
+  try { const s = fs.fstatSync(fd); if (s.isFile() && s.nlink === 0) fs.ftruncateSync(fd, 0); } catch { /* opened read-only: it stays */ }
 }
 
 /** Links every entry of the game folder, then makes real folders only where an unlocked file has to go. */

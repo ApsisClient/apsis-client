@@ -35,6 +35,10 @@ app.whenReady().then(async () => {
     await render(logo, 512, 512, path.join(out, 'logo-512.png'));
     await render(icon, 1024, 1024, path.join(out, 'icon-1024.png'));
     await render(fs.readFileSync(path.join(brand, 'background.svg'), 'utf8'), 1920, 1080, path.join(out, 'background.png'));
+    // Bedrock's main menu title (same size as the game's own) and pack icon
+    const bed = path.join(__dirname, '..', 'src', 'launcher', 'bedrock');
+    await render(fs.readFileSync(path.join(brand, 'title.svg'), 'utf8').replace('LOGO_DATA', logoData), 1937, 333, path.join(bed, 'title.png'));
+    await render(logo, 128, 128, path.join(bed, 'pack_icon.png'));
   } catch (e) {
     console.error('RENDER FAILED', String(e).slice(0, 300));
     process.exitCode = 1;

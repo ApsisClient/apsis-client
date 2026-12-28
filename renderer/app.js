@@ -70,9 +70,26 @@ function showView(name) {
   if (name === 'versions') renderVersions();
   if (name === 'settings') renderSettings();
   if (name === 'mods') renderModsView();
-  if (name === 'bedrock') renderBedrock();
+  if (edition === 'bedrock' && (name === 'play' || name === 'mods')) renderBedrock();
   friendsVisible(name === 'friends');
 }
+
+// ---------- Java / Bedrock switch (shared by Play and Mods) ----------
+let edition = 'java';
+const SUBS = {
+  playSub: { java: 'Your profiles. Any Minecraft version, vanilla or modded.', bedrock: 'Play with friends on phones, consoles and Windows.' },
+  modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Changes are used the next time it starts.' },
+};
+function setEdition(name) {
+  edition = name === 'bedrock' ? 'bedrock' : 'java';
+  localStorage.setItem('edition', edition);
+  document.querySelectorAll('[data-edition]').forEach((b) => { const on = b.dataset.edition === edition; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('[data-for]').forEach((d) => { d.hidden = d.dataset.for !== edition; });
+  for (const id of Object.keys(SUBS)) $(id).textContent = SUBS[id][edition];
+  $('newProfile').hidden = $('modsLunar').hidden = edition !== 'java';
+  if (edition === 'bedrock') renderBedrock();
+}
+document.querySelectorAll('[data-edition]').forEach((b) => b.addEventListener('click', () => setEdition(b.dataset.edition)));
 
 // ---------- Bedrock ----------
 let bed = null; // main process state
@@ -97,6 +114,7 @@ function bedStep(done, title, text, buttons) {
 function drawBedrock(b) {
   if (!b) return;
   bed = b;
+  drawBedMods();
   const note = $('bedrockNote'), body = $('bedrockBody');
   const btn = (act, label, cls = '', off = false, val = '') => `<button class="btn ${cls}" data-bed="${act}" data-val="${esc(val)}"${off ? ' disabled' : ''}>${label}</button>`;
   let html;
@@ -130,8 +148,8 @@ function drawBedrock(b) {
         <p class="muted">${b.game ? 'Quit from inside the game to save your world.' : !can ? 'Finish the steps above, then choose a version.' : v?.installed ? 'Ready to play.' : 'Downloads from Microsoft: about 2.1 GB.'}</p></div>
         <select class="select" id="bedVersion" aria-label="Version"${busy || b.game ? ' disabled' : ''}>${b.versions.map((x) => `<option value="${esc(x.version)}"${x === v ? ' selected' : ''}>${esc(x.label)}${x.installed ? ' ✓' : ''}</option>`).join('')}</select>${main}</div>`;
     const more = `<div class="bed-more"><label class="toggle-row"><input type="checkbox" id="bedRetina"${b.retina ? ' checked' : ''}${busy || b.game ? ' disabled' : ''} /> <span>Retina resolution <small class="muted">(sharper, but slower; used from the next start)</small></span></label><span class="spacer"></span>
-        ${v && (v.installed || v.partial) ? btn('remove', `Delete ${esc(v.label)}`, 'small danger', busy || b.game, v.version) : ''}${btn('worlds', 'Worlds folder', 'small')}${btn('logs', 'Logs', 'small')}</div>`;
-    const foot = '<p class="muted small">You need to own Minecraft for Windows (it comes with Java &amp; Bedrock for PC) and be online when you start it. The engine is made by the Blockintosh, Wine and xodus projects, not by Apsis or Mojang. Apsis mods work in Java Edition only. Controllers may not work yet.</p>';
+        ${v && (v.installed || v.partial) ? btn('remove', `Delete ${esc(v.label)}`, 'small danger', busy || b.game, v.version) : ''}${btn('customise', 'Customise', 'small')}${btn('worlds', 'Worlds folder', 'small')}${btn('logs', 'Logs', 'small')}</div>`;
+    const foot = '<p class="muted small">You need to own Minecraft for Windows (it comes with Java &amp; Bedrock for PC) and be online when you start it. The engine is made by the Blockintosh, Wine and xodus projects, not by Apsis or Mojang. Controllers may not work yet.</p>';
     html = code + work + (can ? play + more + steps : steps + play + more) + foot;
   }
   if (html === bedDrawn) return;
@@ -156,12 +174,43 @@ $('bedrockBody').addEventListener('click', async (e) => {
     signOutStore: () => api.bedrock.signOut('store'), signOutXbox: () => api.bedrock.signOut('xbox'),
     codePage: async () => { await navigator.clipboard.writeText(bed.code.code); await api.bedrock.codePage(); },
     install: () => api.bedrock.install(val), remove: () => api.bedrock.remove(val), play: () => api.bedrock.play(val), stop: () => api.bedrock.stop(),
-    cancel: () => api.bedrock.cancel(), worlds: () => api.bedrock.folder('worlds'), logs: () => api.bedrock.folder('logs'),
+    cancel: () => api.bedrock.cancel(), worlds: () => api.bedrock.folder('worlds'), customise: () => showView('mods'), logs: () => api.bedrock.folder('logs'),
   }[act];
   // Long jobs show their problem in the note above; the rest pop up.
   try { await run(); } catch (x) { if (bed?.error !== x.message) toast(x.message, true); }
 });
 api.bedrock.onState(drawBedrock);
+
+let bedModsDrawn = '';
+function drawBedMods() {
+  const c = bed.custom, usable = bed.support.ok && c, note = $('bedModsNote');
+  note.hidden = usable && !bed.game;
+  note.textContent = usable ? 'Bedrock is running. Changes are used the next time it starts.' : 'Bedrock modules need Apsis on a Mac with Apple Silicon and macOS 15 or newer.';
+  $('bedFilter').hidden = !usable;
+  const q = $('bedFilter').value.trim().toLowerCase(), groups = {};
+  if (usable) for (const m of c.modules) if (!q || `${m.name} ${m.text} ${m.group}`.toLowerCase().includes(q)) (groups[m.group] ||= []).push(m);
+  const presets = usable ? `<div class="module-group"><h3>Graphics</h3><div class="module-grid">${c.presets.map((p) => `
+      <button class="module-card ${p.id === c.preset ? 'on' : ''}" data-bedmod="preset" data-to="${esc(p.id)}" aria-pressed="${p.id === c.preset}"><div class="mt"><b>${esc(p.name)}</b><small>${esc(p.text)}</small></div><span class="bed-dot">${p.id === c.preset ? '✓' : ''}</span></button>`).join('')}</div></div>` : '';
+  const cards = Object.keys(groups).map((g) => `<div class="module-group"><h3>${esc(g)} <span class="count">${groups[g].filter((m) => m.value).length}/${groups[g].length}</span></h3><div class="module-grid">${groups[g].map((m) => {
+    const text = `<div class="mt"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></div>`;
+    return m.options
+      ? `<label class="module-card ${m.value ? 'on' : ''}">${text}<select class="select" data-bedpick="${esc(m.id)}" aria-label="${esc(m.name)}"><option value="">Off</option>${m.options.map((o) => `<option value="${esc(o.id)}"${o.id === m.value ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`
+      : `<button class="module-card ${m.value ? 'on' : ''}" data-bedmod="${esc(m.id)}" aria-pressed="${Boolean(m.value)}">${text}<span class="switch ${m.value ? 'on' : ''}"></span></button>`;
+  }).join('')}</div></div>`).join('') || (usable ? '<p class="muted">No modules match.</p>' : '');
+  if (presets + cards === bedModsDrawn) return;
+  bedModsDrawn = presets + cards;
+  const at = document.activeElement?.dataset || {}, focus = at.bedpick ? `[data-bedpick="${at.bedpick}"]` : at.bedmod ? `[data-bedmod="${at.bedmod}"]${at.to ? `[data-to="${at.to}"]` : ''}` : '';
+  $('bedPresets').innerHTML = presets;
+  $('bedModules').innerHTML = cards;
+  if (focus) document.querySelector(focus)?.focus();
+}
+async function bedCustomise(id, value) {
+  try { drawBedrock(await api.bedrock.customise(id, value)); } catch (e) { toast(e.message, true); bedModsDrawn = ''; drawBedMods(); }
+}
+$('bedFilter').addEventListener('input', drawBedMods);
+$('bedPresets').addEventListener('click', (e) => { const c = e.target.closest('[data-bedmod]'); if (c) bedCustomise('preset', c.dataset.to); });
+$('bedModules').addEventListener('click', (e) => { const c = e.target.closest('[data-bedmod]'); if (c) bedCustomise(c.dataset.bedmod, !bed.custom.modules.find((m) => m.id === c.dataset.bedmod).value); });
+$('bedModules').addEventListener('change', (e) => { const s = e.target.closest('[data-bedpick]'); if (s) bedCustomise(s.dataset.bedpick, s.value || false); });
 api.bedrock.onNotice((t) => toast(t, true));
 
 // ---------- account ----------
@@ -1609,3 +1658,4 @@ api.friends.onState(renderFriends);
 api.friends.onChat(renderChat);
 api.friends.onShow(() => showView('friends'));
 api.friends.state().then(renderFriends).catch(() => {});
+setEdition(localStorage.getItem('edition'));

@@ -8,6 +8,9 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { Bedrock } = require('../src/launcher/bedrock');
+const custom = require('../src/launcher/bedrock/custom');
+const pack = require('../src/launcher/bedrock/pack');
+const png = require('../src/launcher/bedrock/png');
 const engine = require('../src/launcher/bedrock/engine');
 const picker = require('../src/launcher/bedrock/picker');
 const stage = require('../src/launcher/bedrock/stage');
@@ -164,6 +167,61 @@ function standIns(f, dir, out) {
   // ---- unlocked files outside the game folder are refused
   assert.throws(() => stage.parseMap('5:\\??\\Z:\\etc\\hosts', '/games/x')); assert.throws(() => stage.parseMap('5:\\??\\Z:\\games\\x\\..\\y', '/games/x'));
   ok('staging: refuses paths outside the game');
+
+  // ---- an emptied copy: the game downloader's nameless file gives its memory back
+  {
+    const game = path.join(tmp, 'g'), st = path.join(tmp, 'st'), nameless = path.join(tmp, 'nameless'); put(path.join(game, 'a.dll'), 'x'); fs.mkdirSync(st);
+    fs.writeFileSync(nameless, 'UNLOCKED'); const fd = fs.openSync(nameless, 'r+'); fs.unlinkSync(nameless);
+    const named = fs.openSync(path.join(game, 'a.dll'), 'r+');
+    stage.mirror(game, st, [{ fd, rel: 'a.dll' }, { fd: named, rel: 'b.dll' }]);
+    assert.equal(fs.readFileSync(path.join(st, 'a.dll'), 'utf8'), 'UNLOCKED'); assert.equal(fs.fstatSync(fd).size, 0); assert.equal(fs.fstatSync(named).size, 1, 'named files are never emptied');
+    fs.closeSync(fd); fs.closeSync(named); ok('staging: no second copy left in memory');
+  }
+
+  // ---- choices
+  {
+    assert.equal(custom.clean({ preset: 'constructor', crosshair: 'nope', lowFire: 'yes' }).preset, 'smooth'); assert.equal(custom.clean({ crosshair: 'nope' }).crosshair, false);
+    assert.throws(() => custom.change({}, 'nope', true)); assert.throws(() => custom.change({}, 'crosshair', true)); assert.throws(() => custom.change({}, 'lowFire', 'yes'));
+    assert.equal(custom.change({ hotbar: 'violet' }, 'lowFire', true).hotbar, 'violet');
+    assert.deepEqual(Object.keys(custom.env({ fps: false })), []); assert.equal(custom.env({ fps: true }).MTL_HUD_ENABLED, '1');
+    const file = 'graphics_mode:2\r\ngfx_viewdistance:448\r\ngfx_msaa:1\r\ngfx_gamma:0.5\r\nname:a:b\r\n', w = (c) => custom.wanted(custom.clean(c));
+    const one = custom.editOptions(file, w({ bright: true }));
+    assert.equal(one.text, 'graphics_mode:1\r\ngfx_viewdistance:160\r\ngfx_msaa:1\r\ngfx_gamma:1\r\nname:a:b\r\n');
+    assert.equal(custom.editOptions(one.text, w({ preset: 'game' }), one.memo).text, file, 'everything goes back');
+    const mine = one.text.replace(':160', ':192'); // changed inside the game
+    const two = custom.editOptions(mine, w({ bright: true }), one.memo); assert.equal(two.text, mine);
+    assert.match(custom.editOptions(two.text, w({ preset: 'game' }), two.memo).text, /viewdistance:192/);
+    assert.match(custom.editOptions(two.text, w({ preset: 'fastest' }), two.memo).text, /viewdistance:128/);
+    const low = custom.editOptions('gfx_viewdistance:96\n', w({})); assert.equal(low.text, 'gfx_viewdistance:96\n'); // never raised
+    const swap = custom.editOptions(one.text, w({ preset: 'balanced' }), one.memo); assert.match(swap.text, /viewdistance:256/);
+    ok('settings: changed, put back, and the player keeps the last word');
+  }
+
+  // ---- pictures and the pack
+  {
+    const img = png.map(png.blank(5, 3), (r, g, b, a, x, y) => [x * 50, y * 90, 7, 255 - x]), back = png.decode(png.encode(img)); assert(back.data.equals(img.data)); assert.throws(() => png.decode(Buffer.alloc(40)));
+    const arc = (files) => { const e = Object.entries(files).map(([n, d]) => [n, Buffer.from(d)]), head = Buffer.alloc(16 + 256 * e.length); Buffer.from('7d2725b1a0527026', 'hex').copy(head); head.writeUInt32LE(e.length, 8); let at = 0; e.forEach(([n, d], i) => { const o = 16 + 256 * i; head[o] = n.length; head.write(n, o + 1); head.writeUInt32LE(at, o + 248); head.writeUInt32LE(d.length, o + 252); at += d.length; }); return Buffer.concat([head, ...e.map((x) => x[1])]); };
+    const solid = (w, h, c) => png.encode(png.map(png.blank(w, h), () => c)), fogOf = (end) => JSON.stringify({ format_version: '1.16.100', 'minecraft:fog_settings': { description: { identifier: 'minecraft:fog_default' }, distance: { air: { fog_start: 0.5, fog_end: 1 }, water: { fog_start: 0, fog_end: end, render_distance_type: 'fixed' }, lava: { fog_end: 0.6 } } } });
+    const f = tools.folders(path.join(tmp, 'custom')), rp = path.join(f.game(V), 'data', 'resource_packs'); tools.ensure(f);
+    put(path.join(rp, 'vanilla', '__brarchive', 'textures', 'ui.brarchive'), arc({ 'heart.png': solid(9, 9, [255, 0, 0, 255]), 'heart_half.png': solid(9, 9, [255, 0, 0, 255]), 'heart_flash.png': solid(9, 9, [0, 0, 0, 255]), 'heart_flash_half.png': solid(9, 9, [255, 255, 255, 255]) }));
+    put(path.join(rp, 'vanilla_1.9.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(10) })); put(path.join(rp, 'vanilla_1.21.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(20), 'bad.json': '{' }));
+    const users = path.join(f.prefix, 'drive_c', 'users', 'me', 'AppData', 'Roaming', 'Minecraft Bedrock', 'Users');
+    assert.deepEqual(await custom.apply(f, V, {}), []); // before the game's first start
+    const pe = path.join(users, '123', 'games', 'com.mojang', 'minecraftpe'), other = { pack_id: 'other', version: [1, 0, 0] }, list = path.join(pe, 'global_resource_packs.json'), read = () => JSON.parse(fs.readFileSync(list, 'utf8'));
+    put(path.join(pe, 'options.txt'), 'graphics_mode:2\n'); put(list, JSON.stringify([other]));
+    const notes = await custom.apply(f, V, { hearts: 'blue', clearWater: true, lowFire: true });
+    assert.equal(notes.length, 1); assert.match(notes[0], /Low fire/); // this stand-in game has no fire texture
+    const dir = path.join(users, 'Shared', 'games', 'com.mojang', 'resource_packs', 'ApsisClient');
+    assert.deepEqual([...png.decode(fs.readFileSync(path.join(dir, 'textures/ui/heart.png'))).data.subarray(0, 4)], [91, 140, 255, 255]);
+    const d = JSON.parse(fs.readFileSync(path.join(dir, 'fogs/default.json')))['minecraft:fog_settings'].distance; assert.equal(d.water.fog_end, 60); assert.equal(d.lava.fog_end, 0.6); assert.equal(d.air.fog_start, 0.5);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'))).header.uuid, pack.UUID); assert(fs.existsSync(path.join(dir, 'textures/ui/panorama_5.png')) && fs.existsSync(path.join(dir, 'textures/ui/title.png')));
+    assert.deepEqual(read().map((x) => x.pack_id), [pack.UUID, 'other']); assert.equal(fs.readFileSync(path.join(pe, 'options.txt'), 'utf8'), 'graphics_mode:1\n'); assert.equal(fs.readFileSync(path.join(pe, 'options.before-apsis.txt'), 'utf8'), 'graphics_mode:2\n');
+    const made = fs.statSync(dir).ino; assert.deepEqual(await custom.apply(f, V, { hearts: 'blue', clearWater: true, lowFire: true }), []); assert.equal(fs.statSync(dir).ino, made); // nothing to do
+    await custom.apply(f, V, { menu: false, preset: 'game' });
+    assert(!fs.existsSync(dir)); assert.deepEqual(read(), [other]); assert.equal(fs.readFileSync(path.join(pe, 'options.txt'), 'utf8'), 'graphics_mode:2\n');
+    put(path.join(dir, 'manifest.json'), '{"header":{"uuid":"someone else"}}'); assert.match((await custom.apply(f, V, {}))[0], /Another pack/); assert(fs.existsSync(path.join(dir, 'manifest.json')));
+    ok('the Apsis pack: made, switched on above other packs, taken out again');
+  }
 
   // ---- registry file and saved token
   assert.equal(wine.regFile({ K: { a: 1, b: 'C:\\x"' } }).toString('utf16le'), '\ufeffWindows Registry Editor Version 5.00\r\n\r\n[K]\r\n"a"=dword:00000001\r\n"b"="C:\\\\x\\""\r\n\r\n');
