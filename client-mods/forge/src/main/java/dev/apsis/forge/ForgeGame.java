@@ -409,4 +409,59 @@ public final class ForgeGame implements Game {
     public boolean sneaking() { return mc.thePlayer != null && mc.thePlayer.isSneaking(); }
     public boolean flying() { return mc.thePlayer != null && mc.thePlayer.capabilities.isFlying; }
     public void reloadResources() { mc.refreshResources(); }
+
+    // ------------------------------------------------- Gadgets
+
+    public float pitch() { return inWorld() ? mc.thePlayer.rotationPitch : 0; }
+    public float health() { return inWorld() ? mc.thePlayer.getHealth() : 0; }
+    public int xpLevel() { return inWorld() ? mc.thePlayer.experienceLevel : 0; }
+    public float xpProgress() { return inWorld() ? mc.thePlayer.experience : 0; }
+    public int xpNeeded() { return inWorld() ? mc.thePlayer.xpBarCap() : 0; }
+    public long worldTime() { return inWorld() ? mc.theWorld.getWorldTime() : -1; }
+
+    public Item count(Kind kind) {
+        if (!inWorld()) return null;
+        ItemStack first = null;
+        int n = 0;
+        for (ItemStack st : mc.thePlayer.inventory.mainInventory) {
+            if (st == null || !is(st, kind)) continue;
+            if (first == null) first = st;
+            n += st.stackSize;
+        }
+        return first == null ? null : new Item(first, 0, 0, n);
+    }
+
+    private static boolean is(ItemStack st, Kind kind) {
+        net.minecraft.item.Item i = st.getItem();
+        switch (kind) {
+            case ARROW: return i == net.minecraft.init.Items.arrow;
+            case PEARL: return i == net.minecraft.init.Items.ender_pearl;
+            case GOLDEN_APPLE: return i == net.minecraft.init.Items.golden_apple;
+            case SPLASH_POTION: return i == net.minecraft.init.Items.potionitem && net.minecraft.item.ItemPotion.isSplash(st.getItemDamage());
+            default: return false; // no totems yet
+        }
+    }
+
+    public String[] lookingAt() {
+        net.minecraft.util.MovingObjectPosition hit = mc.objectMouseOver;
+        if (!inWorld() || hit == null || hit.typeOfHit != net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK) return null;
+        //#if MC>=10800
+        net.minecraft.util.BlockPos p = hit.getBlockPos();
+        int x = p.getX(), y = p.getY(), z = p.getZ();
+        net.minecraft.block.state.IBlockState state = mc.theWorld.getBlockState(p);
+        net.minecraft.block.Block b = state.getBlock();
+        int meta = b.damageDropped(state);
+        //#else
+        int x = hit.blockX, y = hit.blockY, z = hit.blockZ;
+        net.minecraft.block.Block b = mc.theWorld.getBlock(x, y, z);
+        int meta = b.damageDropped(mc.theWorld.getBlockMetadata(x, y, z));
+        //#endif
+        // The item form knows the variant ("Birch Wood Planks"); some blocks have none.
+        net.minecraft.item.Item form = net.minecraft.item.Item.getItemFromBlock(b);
+        String name = form == null ? b.getLocalizedName() : new ItemStack(form, 1, meta).getDisplayName();
+        return new String[] {name, x + ", " + y + ", " + z};
+    }
+
+    public int perspective() { return mc.gameSettings.thirdPersonView; }
+    public void setPerspective(int p) { mc.gameSettings.thirdPersonView = p; }
 }

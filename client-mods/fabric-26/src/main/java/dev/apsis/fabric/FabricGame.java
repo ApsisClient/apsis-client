@@ -20,6 +20,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.fabricmc.loader.api.FabricLoader;
 //#if MC>=260300
 import org.lwjgl.sdl.SDLMouse;
@@ -373,4 +376,46 @@ public final class FabricGame implements Game {
     public boolean sneaking() { return mc.player != null && mc.player.isShiftKeyDown(); }
     public boolean flying() { return mc.player != null && mc.player.getAbilities().flying; }
     public void reloadResources() { mc.reloadResourcePacks(); }
+
+    // ------------------------------------------------- Gadgets
+
+    public float pitch() { return inWorld() ? mc.player.getXRot() : 0; }
+    public float health() { return inWorld() ? mc.player.getHealth() : 0; }
+    public int xpLevel() { return inWorld() ? mc.player.experienceLevel : 0; }
+    public float xpProgress() { return inWorld() ? mc.player.experienceProgress : 0; }
+    public int xpNeeded() { return inWorld() ? mc.player.getXpNeededForNextLevel() : 0; }
+    public long worldTime() { return inWorld() ? mc.level.getOverworldClockTime() : -1; }
+
+    public Item count(Kind kind) {
+        if (!inWorld()) return null;
+        ItemStack first = null;
+        int n = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack st = mc.player.getInventory().getItem(i);
+            if (st.isEmpty() || !is(st, kind)) continue;
+            if (first == null) first = st;
+            n += st.getCount();
+        }
+        return first == null ? null : new Item(first, 0, 0, n);
+    }
+
+    private static boolean is(ItemStack st, Kind kind) {
+        net.minecraft.world.item.Item i = st.getItem();
+        switch (kind) {
+            case ARROW: return i == Items.ARROW || i == Items.TIPPED_ARROW || i == Items.SPECTRAL_ARROW;
+            case PEARL: return i == Items.ENDER_PEARL;
+            case GOLDEN_APPLE: return i == Items.GOLDEN_APPLE || i == Items.ENCHANTED_GOLDEN_APPLE;
+            case SPLASH_POTION: return i == Items.SPLASH_POTION;
+            default: return i == Items.TOTEM_OF_UNDYING;
+        }
+    }
+
+    public String[] lookingAt() {
+        if (!inWorld() || !(mc.hitResult instanceof BlockHitResult) || mc.hitResult.getType() != HitResult.Type.BLOCK) return null;
+        net.minecraft.core.BlockPos p = ((BlockHitResult) mc.hitResult).getBlockPos();
+        return new String[] {mc.level.getBlockState(p).getBlock().getName().getString(), p.getX() + ", " + p.getY() + ", " + p.getZ()};
+    }
+
+    public int perspective() { return mc.options.getCameraType().ordinal(); }
+    public void setPerspective(int p) { mc.options.setCameraType(net.minecraft.client.CameraType.values()[p]); }
 }

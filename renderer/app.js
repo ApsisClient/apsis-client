@@ -70,8 +70,32 @@ function showView(name) {
   if (name === 'versions') renderVersions();
   if (name === 'settings') renderSettings();
   if (name === 'mods') renderModsView();
+  if (name === 'bedrock') renderBedrock();
   friendsVisible(name === 'friends');
 }
+
+// ---------- Bedrock ----------
+async function renderBedrock() {
+  let b;
+  try { b = await api.bedrock.list(); } catch (e) { $('bedrockNote').textContent = e.message; $('bedrockNote').hidden = false; return; }
+  const win = b.platform === 'win32';
+  const any = b.apps.some((a) => a.installed);
+  $('bedrockNote').hidden = win || (b.supported && any);
+  $('bedrockNote').textContent = !b.supported ? 'Bedrock needs a Mac with Apple Silicon and macOS 15 or newer.'
+    : 'Mojang has no Bedrock for Mac. These free apps run the Windows version. Get one, drag it to Applications, then come back here.';
+  $('bedrockFoot').hidden = win;
+  const card = (id, name, about, installed, version) => `<div class="bedrock-card">
+      <div class="bedrock-text"><h3>${esc(name)}${version ? ` <small class="muted">${esc(version)}</small>` : ''}</h3><p class="muted">${esc(about)}</p></div>
+      ${installed ? `<button class="btn primary" data-play="${id}">${ICONS.play}Open</button>` : `<button class="btn" data-page="${id}">${ICONS.external}Get it</button>`}
+    </div>`;
+  $('bedrockList').innerHTML = win ? card('windows', 'Minecraft for Windows', 'Opens the Bedrock Edition you have from the Microsoft Store.', true, '')
+    : b.supported ? b.apps.map((a) => card(a.id, a.name, a.about, a.installed, a.version)).join('') : '';
+  $('bedrockList').querySelectorAll('button').forEach((btn) => btn.addEventListener('click', async () => {
+    try { await (btn.dataset.play ? api.bedrock.play(btn.dataset.play) : api.bedrock.page(btn.dataset.page)); }
+    catch (e) { $('bedrockNote').textContent = e.message; $('bedrockNote').hidden = false; }
+  }));
+}
+$('bedrockRefresh').addEventListener('click', renderBedrock);
 
 // ---------- account ----------
 function avatarHtml(acc, cls = '') {

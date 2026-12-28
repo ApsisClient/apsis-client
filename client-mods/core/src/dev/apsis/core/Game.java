@@ -147,6 +147,28 @@ public interface Game {
     default boolean sprinting() { return false; }
     default boolean sneaking() { return false; }
     default boolean flying() { return false; }
+    // Added for the Gadgets modules.
+    /** Items the Item Counter knows. */
+    enum Kind { ARROW, PEARL, GOLDEN_APPLE, SPLASH_POTION, TOTEM }
+    /** Up / down angle: -90 is straight up. */
+    float pitch();
+    /** In half hearts. */
+    float health();
+    int xpLevel();
+    /** 0..1 towards the next level. */
+    float xpProgress();
+    /** Total XP the current level needs. */
+    int xpNeeded();
+    /** Overworld clock in ticks since day 1 began, or -1 when unknown. */
+    long worldTime();
+    /** All of these in your inventory as one item with the total count; null for none. */
+    Item count(Kind kind);
+    /** {name, "x, y, z"} of the block under the crosshair within reach, or null. */
+    String[] lookingAt();
+    /** 0 = first person, 1 = third person from behind, 2 = from the front. */
+    int perspective();
+    void setPerspective(int p);
+
     /** Reloads resource packs (block textures), like F3+T. */
     default void reloadResources() {}
 }

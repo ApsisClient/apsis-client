@@ -40,12 +40,26 @@ public final class Apsis {
     public final Visuals.ServerAddress serverAddress = add(new Visuals.ServerAddress());
     public final Visuals.PackDisplay packDisplay = add(new Visuals.PackDisplay());
     public final Visuals.Memory memory = add(new Visuals.Memory());
+    public final Gadgets.Compass compass = add(new Gadgets.Compass());
+    public final Gadgets.Speed speed = add(new Gadgets.Speed());
+    public final Gadgets.Session session = add(new Gadgets.Session());
+    public final Gadgets.Clock clock = add(new Gadgets.Clock());
+    public final Gadgets.DayCounter dayCounter = add(new Gadgets.DayCounter());
+    public final Gadgets.Stopwatch stopwatch = add(new Gadgets.Stopwatch());
+    public final Gadgets.ItemCounter itemCounter = add(new Gadgets.ItemCounter());
+    public final Gadgets.Experience experience = add(new Gadgets.Experience());
+    public final Gadgets.BlockInfo blockInfo = add(new Gadgets.BlockInfo());
+    public final Gadgets.DurabilityWarning durability = add(new Gadgets.DurabilityWarning());
+    public final Gadgets.MouseStrokes mouseStrokes = add(new Gadgets.MouseStrokes());
+    public final Gadgets.LowHealth lowHealth = add(new Gadgets.LowHealth());
+    public final Gadgets.BouncingLogo bouncingLogo = add(new Gadgets.BouncingLogo());
     public final Extras.Scoreboard scoreboard = add(new Extras.Scoreboard());
     public final Extras.BossBar bossBar = add(new Extras.BossBar());
     public final Modules.ToggleSprint toggleSprint = add(new Modules.ToggleSprint());
     public final Modules.Crosshair crosshair = add(new Modules.Crosshair());
     public final Modules.Zoom zoom = add(new Modules.Zoom());
     public final Modules.Freelook freelook = add(new Modules.Freelook());
+    public final Gadgets.SnapLook snapLook = add(new Gadgets.SnapLook());
     public final Modules.Fullbright fullbright = add(new Modules.Fullbright());
     public final Modules.HitColor hitColor = add(new Modules.HitColor());
     public final Modules.TimeChanger timeChanger = add(new Modules.TimeChanger());
@@ -240,7 +254,9 @@ public final class Apsis {
 
     /** Draws every enabled HUD element (not the crosshair). */
     public void renderHud(Render r, Game g) {
+        if (lowHealth.enabled) lowHealth.render(r, g);
         for (HudModule m : hud) if (m.enabled) m.render(r, g, false);
+        if (bouncingLogo.enabled) bouncingLogo.render(r);
     }
 
     // ---------------------------------------------------------------- config

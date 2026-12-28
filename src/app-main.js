@@ -10,6 +10,7 @@ const paths = require('./launcher/paths');
 const versions = require('./launcher/versions');
 const profiles = require('./launcher/profiles');
 const install = require('./launcher/install');
+const bedrock = require('./launcher/bedrock');
 const java = require('./launcher/java');
 const mods = require('./launcher/mods');
 const auth = require('./launcher/auth');
@@ -444,6 +445,21 @@ handle('spotify:search', (query) => spotify.search(query, 'track,playlist,album'
 handle('spotify:openApp', () => openSpotifyApp());
 handle('spotify:openUrl', (url) => {
   if (typeof url !== 'string' || !url.startsWith('https://open.spotify.com/')) throw new Error('Invalid URL');
+  return shell.openExternal(url);
+});
+
+// Bedrock Edition
+handle('bedrock:list', () => bedrock.list());
+handle('bedrock:play', async (id) => {
+  if (process.platform === 'win32') return shell.openExternal('minecraft://');
+  const app = (await bedrock.list()).apps.find((a) => a.id === id && a.installed);
+  if (!app) throw new Error("That app isn't in your Applications folder any more.");
+  const err = await shell.openPath(app.path);
+  if (err) throw new Error(err);
+});
+handle('bedrock:page', (id) => {
+  const url = bedrock.page(String(id));
+  if (!url) throw new Error('Unknown app');
   return shell.openExternal(url);
 });
 

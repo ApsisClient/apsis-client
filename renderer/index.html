@@ -24,6 +24,7 @@
         <button class="nav-item active" data-view="play"><span data-icon="rocket"></span>Play</button>
         <button class="nav-item" data-view="mods"><span data-icon="puzzle"></span>Mods</button>
         <button class="nav-item" data-view="versions"><span data-icon="layers"></span>Versions</button>
+        <button class="nav-item" data-view="bedrock"><span data-icon="cube"></span>Bedrock</button>
         <button class="nav-item" data-view="friends"><span data-icon="users"></span>Friends<span class="nav-count" id="friendsBadge" hidden></span></button>
         <button class="nav-item" data-view="music"><span data-icon="music"></span>Music</button>
         <button class="nav-item" data-view="settings"><span data-icon="settings"></span>Settings</button>
@@ -140,6 +141,19 @@
       </section>
 
       <!-- Music: Spotify Control Panel -->
+      <section class="view" id="view-bedrock">
+        <header class="view-head">
+          <div>
+            <h1>Bedrock</h1>
+            <p class="sub" id="bedrockSub">Play with friends on phones, consoles and Windows.</p>
+          </div>
+          <div class="head-actions"><button class="btn" id="bedrockRefresh">Check again</button></div>
+        </header>
+        <p class="mods-note" id="bedrockNote" hidden></p>
+        <div class="bedrock-list" id="bedrockList"></div>
+        <p class="muted small" id="bedrockFoot">You need a Microsoft account that owns Minecraft for Windows; buying Java &amp; Bedrock for PC includes it. These apps are made by other people, not by Apsis or Mojang. Apsis mods, Spotify and Friends work in Java Edition only.</p>
+      </section>
+
       <section class="view" id="view-friends">
         <header class="view-head">
           <div>

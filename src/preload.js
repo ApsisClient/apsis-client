@@ -105,6 +105,11 @@ contextBridge.exposeInMainWorld('companion', {
     onError: on('spotify:error'),
     onNotice: on('spotify:notice'),
   },
+  bedrock: {
+    list: () => call('bedrock:list'),
+    play: (id) => call('bedrock:play', id),
+    page: (id) => call('bedrock:page', id),
+  },
   friends: {
     state: () => call('friends:state'),
     setUsername: (name) => call('friends:username', name),

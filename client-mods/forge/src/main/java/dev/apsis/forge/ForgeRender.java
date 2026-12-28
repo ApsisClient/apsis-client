@@ -49,6 +49,7 @@ public final class ForgeRender extends Gui implements Render {
     public void item(Object handle, int x, int y) {
         if (!(handle instanceof ItemStack)) return;
         GlStateManager.pushMatrix();
+        GlStateManager.enableDepth(); // the enchantment glint only covers the item when depth is tested
         RenderHelper.enableGUIStandardItemLighting();
         mc.getRenderItem().renderItemAndEffectIntoGUI((ItemStack) handle, x, y);
         RenderHelper.disableStandardItemLighting();

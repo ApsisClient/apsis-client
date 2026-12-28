@@ -26,7 +26,7 @@ final class ExtrasSelfTest {
 
     static void chat(Minecraft mc, String s) { mc.gui.hud.getChat().addClientSystemMessage(Component.literal(s)); }
 
-    private static void cmd(MinecraftServer s, String c) {
+    static void cmd(MinecraftServer s, String c) {
         s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), c);
     }
 

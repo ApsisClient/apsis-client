@@ -50,6 +50,7 @@ All of them share `client-mods/core` (Java 8): the modules, HUD layout, Right-Sh
 - **Tooltips:** hover a **shulker box** (1.20+) for a glass 9×3 grid of its items with stack counts, tinted with the box color. "Shulker preview shows" picks *Hold Shift* (default) or *Always*. Hover a **filled map** (every version) for a live preview of its pixels; *Map preview size* scales it 0.5–2×.
 - **Waypoints:** press **B** (change it on the card) to drop a waypoint where you stand; they're saved per world or server and per dimension. The module page lists them: rename (click the name), recolor (click the swatch), hide or delete. Each shows a name and distance label, plus an optional light beam, visible through walls or not, hidden beyond a distance you choose. Only positions you saved yourself: no radar or minimap, so it's fine on servers.
 - **Block Outline:** color (or chroma), opacity, thickness 1–8 and an optional fill for the block you're looking at.
+- **Info HUDs (all off by default):** Compass, Speed, Session Stats, Clock, Day Counter, Stopwatch (K starts and pauses, L resets), Item Counter (arrows, pearls, golden apples, splash potions, totems), Experience Info, Block Info, Durability Warning, Mouse Strokes, Low Health Warning and a Bouncing Logo. **Snap Look** (hold V) shows a third-person view until you let go. They only show what the game already tells you: no player radar or opponent stats. Code: `Gadgets.java`, written for Apsis; the idea for the set came from Flarial's public feature list (no Flarial code is used, its licence is AGPL).
 - **TNT Timer:** a countdown above primed TNT (4.00 s → 0.00 s, green → red; hundredths optional).
 - **Item Physics:** dropped items lie flat on the ground with a random turn and tumble while in the air (blocks stand upright). Purely visual.
 - **Chat Tweaks:** repeated messages stack as `[x2]`, `[x3]`; optional `[HH:MM]` timestamps (12/24 h, seconds); transparent background with a strength slider; **right-click a chat line** (with chat open) to copy it without colors, timestamp or counter.
@@ -62,6 +63,10 @@ All of them share `client-mods/core` (Java 8): the modules, HUD layout, Right-Sh
   - The Right-Shift menu's **Spotify** tab shows the current song, Shuffle / Previous / Play-Pause / Next / Repeat, your Liked Songs and a search bar (click a row to play it).
   - The custom Pause Menu has Previous / Play-Pause / Next next to the track info.
 - **Not included:** motion blur (it needs a post-processing shader that doesn't port across the three render pipelines).
+
+## Bedrock Edition
+
+The **Bedrock** tab opens an app that can run Bedrock on a Mac (Blockintosh or Flarial) if it's in Applications, or links to its download page; on Windows it opens Minecraft for Windows. Apsis doesn't include or download the game or a Wine engine. You need a Microsoft account that owns Minecraft for Windows, Apple Silicon and macOS 15+. Apsis's in-game mods are Java Edition only. Code: `src/launcher/bedrock.js`.
 
 ## Friends
 

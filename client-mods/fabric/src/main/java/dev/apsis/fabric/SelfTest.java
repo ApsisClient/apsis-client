@@ -166,7 +166,33 @@ public final class SelfTest {
             case 25: if (after(30)) { shot(mc, "18-spotify-liked"); ((ApsisConfigScreen) mc.screen).ui().searchFor("daft punk"); step++; } break;
             case 26: if (after(40)) { log("search results: " + a.nowPlaying.searchResults().size()); shot(mc, "19-spotify-search"); ((ApsisConfigScreen) mc.screen).ui().setTab(dev.apsis.core.Module.Category.FRIENDS); step = 60; } break;
             case 60: if (after(20)) { log("friends listed: " + a.friends.friends.size()); shot(mc, "19a-friends"); ((ApsisConfigScreen) mc.screen).ui().openChatForTest("demo-1"); step++; } break;
-            case 61: if (after(20)) { log("messages shown: " + a.friends.messages.size()); shot(mc, "19b-friends-chat"); mc.setScreen(null); step = 100; } break;
+            case 61: if (after(20)) { log("messages shown: " + a.friends.messages.size()); shot(mc, "19b-friends-chat"); mc.setScreen(null); step = 300; } break;
+            // Gadgets: everything on, low hearts and worn boots; then Snap Look from the front.
+            case 300: if (after(20)) {
+                    mc.getSingleplayerServer().execute(() -> {
+                        net.minecraft.server.MinecraftServer sv = mc.getSingleplayerServer();
+                        for (String c : new String[] {"give @a arrow 37", "give @a ender_pearl 5", "give @a golden_apple 3", "give @a splash_potion 2", "xp add @a 500 points", "execute as @a at @s run tp @s ~ ~ ~ 200 60"}) ExtrasSelfTest.cmd(sv, c);
+                        sv.getPlayerList().getPlayers().forEach(p -> { p.setHealth(4f); net.minecraft.world.item.ItemStack b = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET); b.setDamageValue(b.getMaxDamage() - 12); });
+                    });
+                    a.hitboxes.setEnabled(false);
+                    for (dev.apsis.core.Module m : new dev.apsis.core.Module[] {a.compass, a.speed, a.session, a.clock, a.dayCounter, a.stopwatch, a.itemCounter, a.experience, a.blockInfo, a.durability, a.mouseStrokes, a.lowHealth, a.bouncingLogo, a.snapLook}) m.setEnabled(true);
+                    a.stopwatch.press();
+                    a.timeChanger.setEnabled(false); a.lowHealth.hearts.value = 9; // hearts grow back during the test
+                    step++; } break;
+            case 301: if (after(60)) {
+                    dev.apsis.core.Game g = ApsisFabric.GAME;
+                    dev.apsis.core.Game.Item ar = g.count(dev.apsis.core.Game.Kind.ARROW), pe = g.count(dev.apsis.core.Game.Kind.PEARL), po = g.count(dev.apsis.core.Game.Kind.SPLASH_POTION);
+                    log("gadgets: health=" + g.health() + " xp=" + g.xpLevel() + "/" + g.xpProgress() + "/" + g.xpNeeded() + " time=" + g.worldTime() + " pitch=" + g.pitch()
+                        + " arrows=" + (ar == null ? 0 : ar.count) + " pearls=" + (pe == null ? 0 : pe.count) + " splash=" + (po == null ? 0 : po.count) + " block=" + java.util.Arrays.toString(g.lookingAt()) + " stopwatch=" + a.stopwatch.elapsed());
+                    shot(mc, "19c-gadgets");
+                    a.snapLook.enabled = false; a.snapLook.hold(g, true); step++; } break;
+            case 302: if (after(10)) {
+                    log("snap look: perspective=" + ApsisFabric.GAME.perspective());
+                    shot(mc, "19d-snaplook"); a.snapLook.hold(ApsisFabric.GAME, false);
+                    log("snap look released: perspective=" + ApsisFabric.GAME.perspective());
+                    for (dev.apsis.core.Module m : new dev.apsis.core.Module[] {a.compass, a.speed, a.session, a.clock, a.dayCounter, a.stopwatch, a.itemCounter, a.experience, a.blockInfo, a.durability, a.mouseStrokes, a.lowHealth, a.bouncingLogo}) m.setEnabled(false); a.lowHealth.hearts.value = 3; a.timeChanger.setEnabled(true);
+                    mc.getSingleplayerServer().execute(() -> { ExtrasSelfTest.cmd(mc.getSingleplayerServer(), "execute as @a at @s run tp @s ~ ~ ~ 0 15"); mc.getSingleplayerServer().getPlayerList().getPlayers().forEach(p -> p.setHealth(20f)); });
+                    step = 100; } break;
             case 27:
                 if (after(10)) {
                     a.hitboxes.setEnabled(false);
