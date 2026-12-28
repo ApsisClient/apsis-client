@@ -197,6 +197,21 @@ function standIns(f, dir, out) {
     ok('settings: changed, put back, and the player keeps the last word');
   }
 
+  // ---- keys
+  {
+    const keys = require('../src/launcher/bedrock/keys'), N = custom.NAMES;
+    assert.equal(keys.check('Shift+Alt+K'), 'Alt+Shift+K'); assert.equal(keys.label('CommandOrControl+Shift+B'), '⇧⌘B');
+    for (const bad of ['K', 'Shift+K', '5', 'F3', 'CommandOrControl+Q', 'Alt+Nope', 'Alt+Alt+K', 'Alt+', '', 'Hyper+K']) assert.throws(() => keys.check(bad), undefined, bad);
+    let k = keys.set({}, 'lowFire', 'F6', N); assert.deepEqual(k, { open: keys.MENU, lowFire: 'F6' });
+    assert.throws(() => keys.set(k, 'clock', 'F6', N), /already used for Low fire/); assert.throws(() => keys.set(k, 'clock', keys.MENU, N), /the mod menu/); assert.throws(() => keys.set(k, 'clock', 'Alt+M', N, { 'Alt+M': 'music' }), /music/); assert.throws(() => keys.set(k, 'nope', 'F7', N));
+    k = keys.set(k, 'open', 'F8', N); assert.equal(k.open, 'F8'); assert.equal(keys.set(k, 'open', '', N).open, keys.MENU); assert.deepEqual(keys.set(k, 'lowFire', '', N), { open: 'F8' });
+    assert.deepEqual(keys.clean({ clock: 'Q', gone: 'F6', fps: 'F7', lowFire: 'F7' }, N), { open: keys.MENU, fps: 'F7' });
+    const v = custom.view({}, { clock: 'Alt+C' }); assert.equal(v.modules.find((m) => m.id === 'clock').key, '⌥C'); assert.equal(v.menuKey, keys.label(keys.MENU)); assert.equal(v.modules.find((m) => m.id === 'menu').key, ''); assert(!Object.hasOwn(N, 'open'));
+    let r = custom.flip({ hearts: 'pink' }, 'hearts'); assert.deepEqual([r.on, r.custom.hearts, r.last.hearts], [false, false, 'pink']); r = custom.flip(r.custom, 'hearts', r.last); assert.deepEqual([r.on, r.custom.hearts], [true, 'pink']);
+    assert.equal(custom.flip({}, 'hotbar').custom.hotbar, 'violet'); assert.equal(custom.flip({}, 'clock').live, true); assert.throws(() => custom.flip({}, 'nope'));
+    ok('keys: checked, never used twice, turn mods on and off');
+  }
+
   // ---- pictures and the pack
   {
     const img = png.map(png.blank(5, 3), (r, g, b, a, x, y) => [x * 50, y * 90, 7, 255 - x]), back = png.decode(png.encode(img)); assert(back.data.equals(img.data)); assert.throws(() => png.decode(Buffer.alloc(40)));
@@ -205,9 +220,12 @@ function standIns(f, dir, out) {
     const row = (n) => ({ [`${n}@start.stacked_row`]: {} }), label = { controls: [{ label: {} }, { label_background: { alpha: 0.6 } }] };
     const screen = JSON.stringify({ namespace: 'start', main_buttons_panel: { controls: [{ stacked_rows: { controls: [row('play'), row('new_in_this_version'), row('store')] } }] }, copyright: label, version: label });
     const f = tools.folders(path.join(tmp, 'custom')), rp = path.join(f.game(V), 'data', 'resource_packs'); tools.ensure(f);
-    put(path.join(rp, 'vanilla', '__brarchive', 'textures', 'ui.brarchive'), arc({ 'heart.png': solid(9, 9, [255, 0, 0, 255]), 'heart_half.png': solid(9, 9, [255, 0, 0, 255]), 'heart_flash.png': solid(9, 9, [0, 0, 0, 255]), 'heart_flash_half.png': solid(9, 9, [255, 255, 255, 255]) }));
-    put(path.join(rp, 'vanilla', '__brarchive', 'ui.brarchive'), arc({ 'start_screen.json': screen }));
+    put(path.join(rp, 'vanilla', '__brarchive', 'textures', 'ui.brarchive'), arc({ 'dialog_background_opaque.png': solid(16, 16, [198, 198, 198, 255]), 'button_borderless_lighthover.png': solid(4, 4, [30, 120, 20, 255]), 'heart.png': solid(9, 9, [255, 0, 0, 255]), 'heart_half.png': solid(9, 9, [255, 0, 0, 255]), 'heart_flash.png': solid(9, 9, [0, 0, 0, 255]), 'heart_flash_half.png': solid(9, 9, [255, 255, 255, 255]) }));
+    put(path.join(rp, 'vanilla', '__brarchive', 'ui.brarchive'), arc({ 'start_screen.json': screen, '_global_variables.json': '{"$title_text_color":[0.3,0.3,0.3],"$book_page_text_color":[0,0,0],"$tab_checked_hover_text_color":[1,1,1]}', 'sign_screen.json': '{"namespace":"sign","a@common.b":{"size":[1,2],"controls":[{"t":{"$text_color":[0.3,0.3,0.3]}},{"u":{"alpha":0.5}}]},"c":{"size":[3,3]}}' }));
     put(path.join(rp, 'vanilla_1.9.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(10) })); put(path.join(rp, 'vanilla_1.21.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(20), 'bad.json': '{' }));
+    const hb = path.join(f.game(V), 'data', 'gui', 'dist', 'hbui'), css = '.menus{--colorsPrimary:#3c8527;--typographySentimentPositiveColor:#7fff1f;--x:rgba(0,0,0,0.4);--u:url(/hbui/assets/pressable_a-1.png)}.gameplay{--panel:light}.gameplay .dark{--panel:dark}';
+    put(path.join(hb, 'menus-theme-1a.css'), css); put(path.join(hb, 'assets', 'pressable_a-1.png'), solid(2, 2, [60, 133, 39, 255])); put(path.join(hb, 'assets', 'photo-1.png'), solid(2, 2, [60, 133, 39, 255]));
+    put(path.join(hb, 'sheet-1.png'), solid(4, 2, [60, 133, 39, 255])); put(path.join(hb, 'atlas.json'), JSON.stringify([{ name: 'hbui/sheet-1.png', width: 4, height: 2, coordinates: { 'hbui/assets/pressable_b-1.png': { x: 0, y: 0, width: 2, height: 2 }, 'hbui/assets/icon-1.png': { x: 2, y: 0, width: 2, height: 2 } } }]));
     const users = path.join(f.prefix, 'drive_c', 'users', 'me', 'AppData', 'Roaming', 'Minecraft Bedrock', 'Users');
     assert.deepEqual(await custom.apply(f, V, {}), []); // before the game's first start
     const pe = path.join(users, '123', 'games', 'com.mojang', 'minecraftpe'), other = { pack_id: 'other', version: [1, 0, 0] }, list = path.join(pe, 'global_resource_packs.json'), read = () => JSON.parse(fs.readFileSync(list, 'utf8'));
@@ -222,21 +240,34 @@ function standIns(f, dir, out) {
     assert(fs.existsSync(at('menu', 'textures/ui/panorama_5.png')) && fs.existsSync(at('menu', 'textures/ui/title.png')));
     const ui = json(at('cleanMenu', 'ui/start_screen.json')); assert.deepEqual(ui.main_buttons_panel.controls[0].stacked_rows.controls, [row('play'), row('new_in_this_version')], 'only the shop row goes'); assert.equal(ui.version.controls[1].label_background.alpha, 0);
     assert.equal(new Set(pack.PACKS.map((p) => p.uuid)).size, pack.PACKS.length); assert(!fs.existsSync(at('lowFire')));
-    assert.deepEqual(read(), [{ pack_id: id('cleanMenu'), version: [1, 0, 0] }, { pack_id: id('menu'), version: [1, 0, 0] }, { pack_id: id('hearts'), version: [1, 0, 0], subpack: 'blue' }, { pack_id: id('fog'), version: [1, 0, 0], subpack: 'water' }, other]);
+    assert.deepEqual(read(), [{ pack_id: id('cleanMenu'), version: [1, 0, 0] }, { pack_id: id('screens'), version: [1, 0, 0] }, { pack_id: id('menu'), version: [1, 0, 0] }, { pack_id: id('hearts'), version: [1, 0, 0], subpack: 'blue' }, { pack_id: id('fog'), version: [1, 0, 0], subpack: 'water' }, other]);
     const opt = path.join(pe, 'options.txt'); assert.equal(fs.readFileSync(opt, 'utf8'), 'graphics_mode:1\ngfx_gamma:1\n'); assert.equal(fs.readFileSync(path.join(pe, 'options.before-apsis.txt'), 'utf8'), 'graphics_mode:2\ngfx_gamma:0.5\n');
     const made = fs.statSync(at('hearts')).ino; await custom.apply(f, V, chosen); assert.equal(fs.statSync(at('hearts')).ino, made); // nothing to do
     ok('packs: one per mod, with colours to pick from, on above other packs');
+
+    // Every screen: dark boxes with light text, violet for green, the rest of each screen as it was.
+    const px = (file, x = 0) => [...png.decode(fs.readFileSync(file)).data.subarray(x * 4, x * 4 + 4)], box = px(at('screens', 'textures/ui/dialog_background_opaque.png')), hover = px(at('screens', 'textures/ui/button_borderless_lighthover.png'));
+    assert(Math.max(...box.slice(0, 3)) < 100 && box[3] === 255); assert(hover[2] > hover[1] && hover[2] > hover[0]);
+    assert.deepEqual(json(at('screens', 'ui/_global_variables.json')), { $title_text_color: [0.9, 0.9, 1] });
+    assert.deepEqual(json(at('screens', 'ui/sign_screen.json')), { namespace: 'sign', a: { controls: [{ t: { $text_color: [0.9, 0.9, 1] } }, { u: { alpha: 0.5 } }] } });
+    const files = custom.skinFiles(f, chosen), made2 = fs.readFileSync(path.join(files, 'data/gui/dist/hbui/menus-theme-1a.css'), 'utf8');
+    assert.doesNotMatch(made2, /#3c8527/); assert.match(made2, /#7fff1f/); assert.match(made2, /rgba\(0,0,0,0\.4\)/); assert.match(made2, /url\(\/hbui\/assets\/pressable_a-1\.png\)/); assert(made2.endsWith('.gameplay{--panel:dark}'));
+    assert.notDeepEqual(px(path.join(files, 'data/gui/dist/hbui/assets/pressable_a-1.png')), [60, 133, 39, 255]); assert(!fs.existsSync(path.join(files, 'data/gui/dist/hbui/assets/photo-1.png')));
+    assert.notDeepEqual(px(path.join(files, 'data/gui/dist/hbui/sheet-1.png'), 0), [60, 133, 39, 255]); assert.deepEqual(px(path.join(files, 'data/gui/dist/hbui/sheet-1.png'), 2), [60, 133, 39, 255], 'icons keep their colours');
+    assert.equal(fs.readFileSync(path.join(hb, 'menus-theme-1a.css'), 'utf8'), css, 'the game itself is not changed'); assert.equal(custom.skinFiles(f, { screens: false }), '');
+    { const st = path.join(tmp, 'st2'); fs.mkdirSync(st); put(path.join(files, 'data', 'not-in-the-game.txt'), 'x'); stage.mirror(f.game(V), st, [], files); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/menus-theme-1a.css'), 'utf8'), made2); assert.equal(fs.readFileSync(path.join(st, 'data/gui/dist/hbui/atlas.json'), 'utf8').length > 10, true); assert(!fs.existsSync(path.join(st, 'data', 'not-in-the-game.txt'))); assert(fs.existsSync(path.join(st, 'data', 'resource_packs', 'vanilla'))); assert.equal(fs.readFileSync(path.join(hb, 'menus-theme-1a.css'), 'utf8'), css); }
+    ok('screens: restyled copies, the game itself untouched');
 
     assert.deepEqual(custom.pull(f, chosen), custom.clean(chosen), 'nothing changed in the game');
     // In the game: another heart colour, fog off, glint on, gamma lowered. Meanwhile in Apsis: the menu turned off.
     put(list, JSON.stringify([other, { pack_id: id('glint'), version: [1, 0, 0], subpack: 'gold' }, { pack_id: id('cleanMenu'), version: [1, 0, 0] }, { pack_id: id('menu'), version: [1, 0, 0] }, { pack_id: id('hearts'), version: [1, 0, 0], subpack: 'pink' }]));
     put(opt, 'graphics_mode:1\ngfx_gamma:0.7\n');
-    const after = custom.pull(f, { ...chosen, menu: false });
+    const after = custom.pull(f, { ...chosen, menu: false, screens: false });
     assert.deepEqual([after.hearts, after.clearWater, after.glint, after.bright, after.menu, after.lowFire], ['pink', false, 'gold', false, false, true]);
     await custom.apply(f, V, after); assert.deepEqual(read().map((x) => x.pack_id), [id('cleanMenu'), id('hearts'), other.pack_id]); assert.match(fs.readFileSync(opt, 'utf8'), /gamma:0\.7/);
     ok('changes made inside the game come back to Apsis');
 
-    await custom.apply(f, V, { menu: false, cleanMenu: false, preset: 'game' });
+    await custom.apply(f, V, { menu: false, cleanMenu: false, screens: false, preset: 'game' });
     assert.deepEqual(read(), [other]); assert.match(fs.readFileSync(opt, 'utf8'), /^graphics_mode:2\n/);
     const old = path.join(packs, 'ApsisClient', 'manifest.json'); put(old, '{"header":{"uuid":"6d1b7c0e-52f4-4c0a-9a53-0c1e7ab5d9f1"}}'); await custom.apply(f, V, {}); assert(!fs.existsSync(old));
     put(old, '{"header":{"uuid":"someone else"}}'); assert.match((await custom.apply(f, V, {}))[0], /Another pack/); assert(fs.existsSync(old));

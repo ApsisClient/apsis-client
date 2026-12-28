@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const custom = require('./custom');
+const keys = require('./keys');
 const engine = require('./engine');
 const picker = require('./picker');
 const store = require('./store');
@@ -54,7 +55,7 @@ class Bedrock extends EventEmitter {
       platform: process.platform, support: sup, free, setupSize: engine.ENGINE.size, setupDisk: engine.ENGINE.unpacked,
       ready: engine.engineReady(f) && engine.storeReady(f) && wine.ready(f),
       store: store.signedIn(f), xbox: v?.refresh ? { name: v.name || '' } : null, code: this.code,
-      versions, selected: selected?.version || '', retina: c.retina === true, custom: custom.view(c.custom),
+      versions, selected: selected?.version || '', retina: c.retina === true, custom: custom.view(c.custom, c.keys),
       task: this.task, game: this.game && { version: this.game.version, startedAt: this.game.startedAt }, again: this.again === true, error: this.error,
     };
   }
@@ -179,7 +180,7 @@ class Bedrock extends EventEmitter {
     fs.rmSync(f.status, { force: true });
     const env = {
       ...wine.gameEnv(f), ...custom.env(this.config.get().custom), ...store.cliEnv(f), APSIS_HOME: os.homedir(), APSIS_NODE: process.execPath, APSIS_STAGE: path.join(__dirname, 'stage.js'),
-      APSIS_WINE: f.wine, APSIS_WINESERVER: f.wineserver, APSIS_GAME: f.game(version), APSIS_STATUS: f.status,
+      APSIS_WINE: f.wine, APSIS_WINESERVER: f.wineserver, APSIS_GAME: f.game(version), APSIS_STATUS: f.status, APSIS_SKIN: custom.skinFiles(f, this.config.get().custom),
     };
     if (session) {
       tools.writePrivate(f.session, JSON.stringify(session));
@@ -274,6 +275,18 @@ class Bedrock extends EventEmitter {
 
   /** Used from the next start. */
   customise(id, value) { this.config.set({ custom: custom.change(this.config.get().custom, id, value) }); this.changed(); return this.view(); }
+
+  /** The keys that are set: id -> key. `reserved` are the ones Apsis uses itself. */
+  keys() { return keys.clean(this.config.get().keys, custom.NAMES); }
+  setKey(id, key, reserved) { this.config.set({ keys: keys.set(this.config.get().keys, id, key, custom.NAMES, reserved) }); this.changed(); return this.view(); }
+
+  /** A mod's key was pressed. Answers with what to tell the player. */
+  flip(id) {
+    const c = this.config.get(), r = custom.flip(c.custom, id, c.last);
+    this.config.set({ custom: r.custom, last: r.last });
+    this.changed();
+    return { name: r.name, on: r.on, live: r.live };
+  }
 
   folder(kind) {
     if (kind === 'logs') return this.f.logs;

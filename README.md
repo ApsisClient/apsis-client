@@ -17,7 +17,7 @@ A Minecraft launcher and client for Mac and Windows, with built-in mods, music a
 - **Any Java version.** Play releases, snapshots and old versions, with Fabric or Forge.
 - **Built-in mods.** Keystrokes, CPS, FPS, zoom, waypoints, armor status, a custom crosshair and more. Press **Right Shift** in the game to change them.
 - **More mods.** Search Modrinth and install with one click.
-- **Bedrock on Mac.** Download and play Bedrock from the same app, with its own mods and menu. Press **⌘⇧B** in the game to change them.
+- **Bedrock on Mac.** Download and play Bedrock from the same app, with its own mods and menu. Press **⌘⇧B** in the game to change them, and set your own key for any mod. Every screen can have the Apsis look.
 - **Friends.** See who's online and send messages.
 - **Music.** Control Spotify from the launcher or in the game (needs Spotify Premium).
 - **Automatic updates.** Apsis tells you when a new version is ready.

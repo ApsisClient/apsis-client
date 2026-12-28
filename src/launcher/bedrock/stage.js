@@ -36,11 +36,14 @@ function copyFd(fd, dest) {
   try { const s = fs.fstatSync(fd); if (s.isFile() && s.nlink === 0) fs.ftruncateSync(fd, 0); } catch { /* opened read-only: it stays */ }
 }
 
-/** Links every entry of the game folder, then makes real folders only where an unlocked file has to go. */
-function mirror(gameDir, stage, files) {
+/**
+ * Links every entry of the game folder, then makes real folders only where an unlocked or restyled file has to go.
+ * `skin` is a folder with changed copies of game files; only files the game already has are replaced.
+ */
+function mirror(gameDir, stage, files, skin = '') {
   const link = (from, to) => { for (const n of fs.readdirSync(from)) fs.symlinkSync(path.join(from, n), path.join(to, n)); };
   link(gameDir, stage);
-  for (const { fd, rel } of files) {
+  const open = (rel) => {
     let at = '';
     for (const part of path.dirname(rel).split('/').filter((p) => p !== '.')) {
       at = path.join(at, part);
@@ -48,9 +51,21 @@ function mirror(gameDir, stage, files) {
       if (fs.lstatSync(here, { throwIfNoEntry: false })?.isSymbolicLink()) { fs.unlinkSync(here); fs.mkdirSync(here, 0o700); link(path.join(gameDir, at), here); }
       else fs.mkdirSync(here, { recursive: true, mode: 0o700 });
     }
-    const dest = path.join(stage, rel);
+    return path.join(stage, rel);
+  };
+  for (const { fd, rel } of files) {
+    const dest = open(rel);
     fs.rmSync(dest, { force: true });
     copyFd(fd, dest);
+  }
+  const locked = new Set(files.map((x) => x.rel));
+  for (const e of skin && fs.existsSync(skin) ? fs.readdirSync(skin, { recursive: true, withFileTypes: true }) : []) {
+    if (!e.isFile()) continue;
+    const from = path.join(e.parentPath, e.name), rel = path.relative(skin, from);
+    if (locked.has(rel) || !fs.existsSync(path.join(gameDir, rel))) continue;
+    const dest = open(rel);
+    fs.unlinkSync(dest);
+    fs.symlinkSync(from, dest);
   }
 }
 
@@ -102,7 +117,7 @@ async function main() {
   const disk = ramDisk(files.reduce((n, x) => n + fs.fstatSync(x.fd).size, 0));
   let code = 1;
   try {
-    mirror(gameDir, disk.dir, files);
+    mirror(gameDir, disk.dir, files, env.APSIS_SKIN);
     const exe = path.join(disk.dir, game.rel);
     raiseStack(exe);
     const childEnv = { ...env, HOME: env.APSIS_HOME || env.HOME };

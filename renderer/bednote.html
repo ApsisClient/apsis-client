@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: data:;" />
+  <title>Bedrock message</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    html, body { background: transparent; overflow: hidden; }
+    body { display: flex; justify-content: center; }
+    .note { margin: 4px; padding: 9px 20px; border-radius: 12px; background: rgba(18, 15, 30, .92); border: 1px solid rgba(143, 107, 255, .55); text-align: center; white-space: nowrap; }
+    .note b { display: block; font-size: 15px; }
+    .note small { color: var(--muted); font-size: 12px; }
+    .note small:empty { display: none; }
+  </style>
+</head>
+<body><div class="note"><b id="title"></b><small id="text"></small></div><script src="bednote.js"></script></body>
+</html>

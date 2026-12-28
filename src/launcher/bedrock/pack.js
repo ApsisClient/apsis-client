@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const png = require('./png');
+const skin = require('./skin');
 
 const VERSION = [1, 0, 0];
 const REV = 1; // raise when the drawings below change
@@ -48,6 +49,21 @@ function reader(gameDir) {
     ui(name) {
       for (const l of all) { const b = load(path.join(l, 'ui.brarchive'))?.get(name); if (b) return JSON.parse(b); }
       throw new Error(`The game has no screen ${name}.`);
+    },
+    /** Every texture in a folder: name -> a function that reads it. */
+    textures(dir) {
+      const out = new Map();
+      for (const l of all) for (const [n, b] of load(path.join(l, 'textures', `${dir}.brarchive`)) || []) if (/^[\w-]+\.png$/.test(n) && !out.has(n.slice(0, -4))) out.set(n.slice(0, -4), () => png.decode(b));
+      return out;
+    },
+    /** Every older screen: file name -> its contents. */
+    uis() {
+      const out = new Map();
+      for (const l of all) {
+        const more = path.join(l, 'ui'), sets = [['', path.join(l, 'ui.brarchive')], ...(fs.existsSync(more) ? fs.readdirSync(more).filter((n) => /^\w+\.brarchive$/.test(n)).map((n) => [`${n.slice(0, -10)}/`, path.join(more, n)]) : [])];
+        for (const [at, file] of sets) for (const [n, b] of load(file) || []) if (/^\w+\.json$/.test(n) && !out.has(at + n)) { try { out.set(at + n, JSON.parse(b)); } catch { /* with comments: left alone */ } }
+      }
+      return out;
     },
     fogs() {
       const out = new Map();
@@ -157,6 +173,7 @@ const heartNames = ['heart', 'heart_half', 'heart_flash', 'heart_flash_half'];
 /** make(value, game, put): put(file name, picture or bytes). `options` are the values a player can pick between. */
 const PACKS = [
   { id: 'cleanMenu', name: 'Clean menu', make: cleanMenu },
+  { id: 'screens', name: 'Apsis screens', rev: skin.REV, make: skin.screens },
   { id: 'menu', name: 'Apsis menu', async make(on, game, put) {
     put('textures/ui/title.png', fs.readFileSync(path.join(__dirname, 'title.png')));
     for (let i = 0; i < 6; i++) { put(`textures/ui/panorama_${i}.png`, sky(i, 512)); await new Promise(setImmediate); }
@@ -195,7 +212,7 @@ async function build(gameDir, version, dir, choices, built) {
   const game = reader(gameDir), failed = [];
   drop(path.join(dir, 'ApsisClient'), OLD);
   for (const p of PACKS) {
-    const at = folder(dir, p), chosen = p.options ? p.get(choices) || Object.keys(p.options)[0] : true, want = JSON.stringify([REV, version, chosen]);
+    const at = folder(dir, p), chosen = p.options ? p.get(choices) || Object.keys(p.options)[0] : true, want = JSON.stringify([REV, version, chosen, ...(p.rev ? [p.rev] : [])]);
     if (built[p.id] === want && owner(at) === p.uuid) continue;
     const files = new Map(), fill = (prefix) => (name, x) => files.set(prefix + name, Buffer.isBuffer(x) ? x : png.encode(x));
     try {

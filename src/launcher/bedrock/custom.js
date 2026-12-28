@@ -4,6 +4,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const pack = require('./pack');
+const skin = require('./skin');
+const keys = require('./keys');
 const { dataFolder } = require('./wine');
 
 const most = (n) => ({ most: n }); // lowers a setting that's higher, never raises it
@@ -24,6 +26,7 @@ const MODULES = [
   { id: 'playtime', group: 'Overlay', name: 'Play time', text: 'How long you have been playing, in the same box.', live: true },
   { id: 'menu', group: 'Look', name: 'Apsis menu', text: 'Apsis title and a starry sky behind the main menu.', on: true },
   { id: 'cleanMenu', group: 'Look', name: 'Clean menu', text: 'Dark glass buttons, without the shop, event advert and yellow text.', on: true },
+  { id: 'screens', group: 'Look', name: 'Apsis screens', text: 'Dark violet look for every screen: worlds, settings, inventory, chests, death screen and more.', on: true },
   { id: 'crosshair', group: 'Look', name: 'Crosshair', text: 'A different crosshair shape.', options: names(pack.CROSSHAIRS) },
   { id: 'hotbar', group: 'Look', name: 'Apsis hotbar', text: 'Dark see-through hotbar with a coloured edge.', options: colours },
   { id: 'hearts', group: 'Look', name: 'Heart colour', text: 'Hearts in another colour.', options: colours },
@@ -45,6 +48,8 @@ const MODULES = [
   { id: 'noClouds', group: 'World', name: 'No clouds', text: 'Turns clouds off.', set: { gfx_toggleclouds: 0 } },
 ];
 
+const NAMES = Object.fromEntries(MODULES.map((m) => [m.id, m.name]));
+
 /** Saved choices -> valid ones. A module's value is false, true, or the id of one of its options. */
 function clean(saved = {}) {
   const c = { preset: Object.hasOwn(PRESETS, saved.preset) ? saved.preset : 'smooth' };
@@ -61,12 +66,21 @@ function change(saved, id, value) {
   return clean(next);
 }
 
-function view(saved) {
-  const c = clean(saved);
+function view(saved, savedKeys) {
+  const c = clean(saved), k = keys.clean(savedKeys, NAMES);
   return {
+    menuKey: keys.label(k.open),
     preset: c.preset, presets: Object.entries(PRESETS).map(([id, p]) => ({ id, name: p.name, text: p.text })),
-    modules: MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, text: m.text, options: m.options || null, value: c[m.id], live: m.live === true, pack: pack.PACKS.some((p) => Object.hasOwn(p.set(false), m.id)) })),
+    modules: MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, text: m.text, options: m.options || null, value: c[m.id], key: keys.label(k[m.id]), live: m.live === true, pack: pack.PACKS.some((p) => Object.hasOwn(p.set(false), m.id)) })),
   };
+}
+
+/** What a mod's key does: on and off. Mods with options come back with the one used last. */
+function flip(saved, id, last = {}) {
+  const c = clean(saved), m = MODULES.find((x) => x.id === id);
+  if (!m) throw new Error('Unknown mod.');
+  const value = c[id] ? false : !m.options ? true : m.options.some((o) => o.id === last[id]) ? last[id] : m.options[0].id;
+  return { custom: { ...c, [id]: value }, last: c[id] && m.options ? { ...last, [id]: c[id] } : last, name: m.name, on: value !== false, live: m.live === true };
 }
 
 const env = (saved) => { const c = clean(saved); return Object.assign({}, ...MODULES.filter((m) => m.env && c[m.id]).map((m) => m.env)); };
@@ -115,6 +129,10 @@ function players(f) {
   return { users, all: all.filter((p) => fs.existsSync(p.options)) };
 }
 
+const skinDir = (f) => path.join(f.root, 'skin');
+/** The folder with changed game files for stage.js, or ''. */
+const skinFiles = (f, saved) => { const d = path.join(skinDir(f), 'files'); return clean(saved).screens && fs.existsSync(path.join(skinDir(f), 'made')) ? d : ''; };
+
 /** Answers with a list of problems to tell the player; the game can start either way. */
 async function apply(f, version, saved) {
   const { users, all } = players(f), notes = [];
@@ -124,6 +142,8 @@ async function apply(f, version, saved) {
     const failed = (await pack.build(f.game(version), version, dir, c, memo.built)).filter((p) => p.get(c));
     if (failed.length) notes.push(`Not possible with this Bedrock version: ${failed.map((p) => p.name).join(', ')}.`);
   } catch (e) { notes.push(`Couldn't update the Apsis packs: ${e.message}`); }
+  // The newer screens: recoloured copies of the game's own pages, put in place by stage.js.
+  if (c.screens) { try { if (!skin.web(f.game(version), version, skinDir(f))) notes.push("Some screens keep Minecraft's own look with this Bedrock version."); } catch (e) { fs.rmSync(skinDir(f), { recursive: true, force: true }); notes.push(`Couldn't restyle every screen: ${e.message}`); } }
   for (const p of all) {
     try {
       const text = fs.readFileSync(p.options, 'utf8'), r = editOptions(text, wanted(c), memo.options[p.id]);
@@ -164,4 +184,4 @@ function pull(f, saved) {
   return clean(c);
 }
 
-module.exports = { apply, pull, change, view, env, clean, editOptions, wanted, MODULES, PRESETS };
+module.exports = { apply, pull, change, flip, view, env, clean, skinFiles, NAMES, editOptions, wanted, MODULES, PRESETS };

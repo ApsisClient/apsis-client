@@ -104,7 +104,11 @@ Everything is in `~/Library/Application Support/lunar-companion/bedrock`: `engin
 - one resource pack per mod (`pack.js`), made on the Mac from the player's own game files and switched on for all worlds in `global_resource_packs.json`. All of them are installed, also the ones that are off, with their colours and shapes as the pack's own options;
 - the FPS counter, which is macOS's own Metal HUD.
 
-**While playing**, ⌘⇧B opens the same modules over the game (`src/bedrock-overlay.js`). The overlay modules (clock, play time) change at once; the rest needs a restart, and *Reopen when I quit* does that part. In the game's main menu the packs can also be switched under **Settings → Global Resources** (Bedrock doesn't allow it inside a world). What was changed in the game is read back when it closes.
+**Apsis screens** (`skin.js`) restyles the game's own screens. The older ones come from a resource pack with recoloured textures and lighter text. The newer ones are web pages in `data/gui/dist/hbui`: recoloured copies are made on the player's Mac in `bedrock/skin`, once per game version, and `stage.js` links them in place of the originals in the RAM disk. The downloaded game isn't changed.
+
+**Keys** (`keys.js`): every module can have a key, which works while Bedrock runs. It turns the module on or off and shows a short message; all but the overlay modules are used from the next start.
+
+**While playing**, ⌘⇧B (or the key the player picked) opens the same modules over the game (`src/bedrock-overlay.js`). The overlay modules (clock, play time) change at once; the rest needs a restart, and *Reopen when I quit* does that part. In the game's main menu the packs can also be switched under **Settings → Global Resources** (Bedrock doesn't allow it inside a world). What was changed in the game is read back when it closes.
 
 Nothing is injected into the game, so in-game mods that need code (keystrokes, CPS, zoom) are Java Edition only. Settings are first applied on the second start, because the game creates its files on the first. On Windows the tab opens Minecraft for Windows. Code: `src/launcher/bedrock/` (credits in its `NOTICE.md`). Tests with stand-ins: `ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_bedrock.js [--net]`.
 
@@ -205,7 +209,7 @@ Apsis talks to the Discord desktop app over its local socket (`$TMPDIR/discord-i
 | ⌘⇧→ / Ctrl+Shift+→ | Next track |
 | ⌘⇧← / Ctrl+Shift+← | Previous track |
 | ⌘⇧Space / Ctrl+Shift+Space | Play / Pause |
-| ⌘⇧B (Mac) | Bedrock mod menu, while Bedrock runs |
+| ⌘⇧B (Mac, can be changed) | Bedrock mod menu, while Bedrock runs |
 
 The media shortcuts can be turned off in Settings. While they're on, they replace ⌘⇧←/→ text selection in other apps. The Mini-HUD only opens from the sidebar switch or ⌘⇧M. Two settings, both off by default, open it when a game starts or flash it when you use a media shortcut.
 

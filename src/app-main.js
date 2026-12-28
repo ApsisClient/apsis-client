@@ -28,7 +28,6 @@ const SHORTCUTS = {
   next: 'CommandOrControl+Shift+Right',
   previous: 'CommandOrControl+Shift+Left',
   toggle: 'CommandOrControl+Shift+Space',
-  bedrock: 'CommandOrControl+Shift+B', // only while Bedrock runs
 };
 const SPOTIFY_PWA = path.join(os.homedir(), 'Applications', 'Chrome Apps.localized', 'Spotify.app');
 const RENDERER = path.join(__dirname, '..', 'renderer');
@@ -189,6 +188,27 @@ async function openSpotifyApp() {
 }
 
 // ---------- Global shortcuts ----------
+const RESERVED = { [SHORTCUTS.hud]: 'the music overlay', [SHORTCUTS.next]: 'the next song', [SHORTCUTS.previous]: 'the previous song', [SHORTCUTS.toggle]: 'play and pause' };
+/** The mod menu's key and the ones set for mods; only while Bedrock runs. */
+function bedrockKeys() {
+  for (const [id, key] of Object.entries(bedrock.keys())) {
+    const press = id === 'open' ? () => overlay.toggleMenu() : () => {
+      const r = bedrock.flip(id);
+      overlay.say(`${r.name} ${r.on ? 'on' : 'off'}`, r.live ? '' : 'Used when the game opens again');
+    };
+    let ok = false;
+    try { ok = globalShortcut.register(key, press); } catch { /* not a key on this Mac */ }
+    if (!ok) broadcast('bedrock:notice', `${key.replace('CommandOrControl', 'Command')} is taken by another app, so it won't work in Bedrock.`);
+  }
+}
+/** While the player picks a key, none may go off. Comes back by itself. */
+let pickTimer = null;
+function pickingKey(on) {
+  clearTimeout(pickTimer);
+  if (!on) return registerShortcuts();
+  globalShortcut.unregisterAll();
+  pickTimer = setTimeout(registerShortcuts, 15000);
+}
 const shortcutState = {};
 function registerShortcuts() {
   globalShortcut.unregisterAll();
@@ -202,7 +222,7 @@ function registerShortcuts() {
         })
       : false;
   }
-  if (bedrock.game) globalShortcut.register(SHORTCUTS.bedrock, () => overlay.toggleMenu());
+  if (bedrock.game) bedrockKeys();
   for (const [k, ok] of Object.entries(shortcutState)) {
     if (!ok && (k === 'hud' || media)) console.warn(`[shortcuts] Could not register ${SHORTCUTS[k]} (another app may own it).`);
   }
@@ -492,7 +512,9 @@ handle('bedrock:play', (version) => (process.platform === 'win32' ? shell.openEx
 handle('bedrock:stop', () => bedrock.stop());
 handle('bedrock:retina', (on) => bedrock.setRetina(on));
 handle('bedrock:reopen', (on) => bedrock.reopen(on));
-handle('bedrock:closeMenu', () => overlay.closeMenu());
+handle('bedrock:closeMenu', () => { overlay.closeMenu(); pickingKey(false); });
+handle('bedrock:pickingKey', (on) => { pickingKey(on === true); });
+handle('bedrock:setKey', (id, key) => { try { return bedrock.setKey(String(id), key ? String(key) : '', RESERVED); } finally { pickingKey(false); } });
 handle('bedrock:customise', (id, value) => bedrock.customise(String(id), value));
 handle('bedrock:folder', async (kind) => { const err = await shell.openPath(bedrock.folder(kind)); if (err) throw new Error(err); });
 

@@ -497,6 +497,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .module-card b { display: block; font-size: 13.5px; margin-bottom: 3px; }
 .module-card small { color: var(--muted); font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .module-card .switch { flex: none; margin-top: 2px; }
+.bed-mod { position: relative; display: flex; }
+.bed-mod .module-card { flex: 1; min-width: 0; padding-bottom: 42px; }
+.bed-mod .bed-key { position: absolute; left: 14px; bottom: 11px; }
+.bed-key { font-family: inherit; font-weight: 600; font-size: 11.5px; line-height: 1; padding: 5px 9px; border-radius: 7px; cursor: pointer; color: var(--muted); background: rgba(255,255,255,.04); border: 1px dashed var(--border-strong); }
+.bed-key.set { color: var(--text); border-style: solid; }
+.bed-key:hover { color: var(--text); }
+.bed-key.picking { color: #fff; border: 1px solid #8f6bff; background: rgba(143,107,255,.25); }
+.bed-menukey { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 13px; }
+.bed-menukey small { color: var(--muted); }
 .mods-grid .mod-item { margin: 0; }
 .mod-item.off { opacity: .55; }
 .mod-item .actions { display: flex; align-items: center; gap: 6px; flex: none; }

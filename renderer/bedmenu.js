@@ -1,4 +1,4 @@
-// The Apsis menu over Bedrock (⌘⇧B).
+// The Apsis menu over Bedrock (⌘⇧B, or the key the player set).
 const api = window.companion;
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -6,6 +6,8 @@ let problem = '';
 const cards = window.bedModules({
   presets: $('bedPresets'), modules: $('bedModules'), filter: $('bedFilter'),
   change: async (id, value) => { try { problem = ''; draw(await api.bedrock.customise(id, value)); } catch (e) { problem = e.message; draw(state, true); } },
+  setKey: async (id, key) => { try { problem = ''; draw(await api.bedrock.setKey(id, key)); } catch (e) { problem = e.message; draw(state, true); } },
+  pickingKey: (on) => api.bedrock.pickingKey(on),
 });
 function draw(b, force) {
   state = b;

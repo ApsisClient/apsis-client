@@ -78,7 +78,7 @@ function showView(name) {
 let edition = 'java';
 const SUBS = {
   playSub: { java: 'Your profiles. Any Minecraft version, vanilla or modded.', bedrock: 'Play with friends on phones, consoles and Windows.' },
-  modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Changes are used the next time it starts. While you play, press ⌘⇧B.' },
+  modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Click a key box to set a key for a mod.' },
 };
 function setEdition(name) {
   edition = name === 'bedrock' ? 'bedrock' : 'java';
@@ -184,11 +184,13 @@ api.bedrock.onState(drawBedrock);
 const bedCards = window.bedModules({
   presets: $('bedPresets'), modules: $('bedModules'), filter: $('bedFilter'),
   change: async (id, value) => { try { drawBedrock(await api.bedrock.customise(id, value)); } catch (x) { toast(x.message, true); bedCards.draw(bed, true); } },
+  setKey: async (id, key) => { try { drawBedrock(await api.bedrock.setKey(id, key)); } catch (x) { toast(x.message, true); } },
+  pickingKey: (on) => api.bedrock.pickingKey(on),
 });
 function drawBedMods() {
   const usable = bed.support.ok, note = $('bedModsNote');
   note.hidden = usable && !bed.game;
-  note.textContent = usable ? 'Bedrock is running. Overlay modules change now, the rest the next time it starts. In the game, press ⌘⇧B for this menu.' : 'Bedrock modules need Apsis on a Mac with Apple Silicon and macOS 15 or newer.';
+  note.textContent = usable ? `Bedrock is running. Overlay modules change now, the rest the next time it starts. In the game, press ${bed.custom.menuKey} for this menu.` : 'Bedrock modules need Apsis on a Mac with Apple Silicon and macOS 15 or newer.';
   bedCards.draw(usable ? bed : null);
 }
 api.bedrock.onNotice((t) => toast(t, true));

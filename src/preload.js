@@ -122,6 +122,8 @@ contextBridge.exposeInMainWorld('companion', {
     reopen: (on) => call('bedrock:reopen', on),
     closeMenu: () => call('bedrock:closeMenu'),
     customise: (id, value) => call('bedrock:customise', id, value),
+    pickingKey: (on) => call('bedrock:pickingKey', on),
+    setKey: (id, key) => call('bedrock:setKey', id, key),
     folder: (kind) => call('bedrock:folder', kind),
     onState: on('bedrock:state'),
     onNotice: on('bedrock:notice'),
