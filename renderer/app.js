@@ -1537,7 +1537,7 @@ function renderFriends(s = fr) {
   $('friendsNameCancel').hidden = !renaming;
   $('friendsMain').hidden = !known || renaming;
   const note = s.status === 'error' ? s.error : s.status === 'connecting' ? 'Connecting…'
-    : s.mode === 'demo' ? "Offline demo with made-up friends. To use it for real, add your Supabase address and key in src/config.js (see the README)." : '';
+    : s.mode === 'demo' ? "Offline demo with made-up friends. To use it for real, add your Supabase address and key in src/config.js (see docs/DEVELOPMENT.md)." : '';
   $('friendsNote').hidden = !note;
   $('friendsNote').textContent = note;
   if (!known) return;
