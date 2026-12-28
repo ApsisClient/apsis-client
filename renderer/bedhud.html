@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: data:;" />
+  <title>Bedrock overlay</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    html, body { background: transparent; overflow: hidden; }
+    .box { -webkit-app-region: drag; display: inline-flex; gap: 14px; margin: 4px; padding: 7px 14px; border-radius: 10px; background: rgba(12, 13, 18, .78); border: 1px solid rgba(255, 255, 255, .1); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .box small { color: var(--muted); font-weight: 600; margin-right: 5px; }
+  </style>
+</head>
+<body><div class="box"><span id="clock"></span><span id="played"><small>Played</small><b id="time"></b></span></div><script src="bedhud.js"></script></body>
+</html>

@@ -30,7 +30,7 @@ class Bedrock extends EventEmitter {
   /** Picks up a game that was still running when Apsis was last closed. */
   resume() {
     if (this.support().ok) {
-      try { const g = JSON.parse(fs.readFileSync(this.f.runFile, 'utf8')); if (this.alive(g.pid)) this.watch(g); else this.finished(); } catch { this.finished(); }
+      try { const g = JSON.parse(fs.readFileSync(this.f.runFile, 'utf8')); if (this.alive(g.pid)) this.watch(g); else { this.finished(); this.pull(); } } catch { this.finished(); }
     }
   }
 
@@ -55,7 +55,7 @@ class Bedrock extends EventEmitter {
       ready: engine.engineReady(f) && engine.storeReady(f) && wine.ready(f),
       store: store.signedIn(f), xbox: v?.refresh ? { name: v.name || '' } : null, code: this.code,
       versions, selected: selected?.version || '', retina: c.retina === true, custom: custom.view(c.custom),
-      task: this.task, game: this.game && { version: this.game.version, startedAt: this.game.startedAt }, error: this.error,
+      task: this.task, game: this.game && { version: this.game.version, startedAt: this.game.startedAt }, again: this.again === true, error: this.error,
     };
   }
 
@@ -232,9 +232,13 @@ class Bedrock extends EventEmitter {
       try { code = JSON.parse(fs.readFileSync(this.f.status, 'utf8')).code; } catch { /* no word from it */ }
       this.game = null;
       this.finished();
+      this.pull();
+      const again = this.again && !this.forced && !(code && seconds < 90);
+      this.again = false;
       if (code && !this.forced && seconds < 90) this.error = `Bedrock stopped after ${Math.round(seconds)} seconds (code ${code}). See the logs.`;
       this.forced = false;
       this.changed();
+      if (again) this.play(game.version).catch(() => {}); // problems show on the Bedrock page
     }, 2000);
     timer.unref?.();
     this.changed();
@@ -261,6 +265,12 @@ class Bedrock extends EventEmitter {
   }
 
   setRetina(on) { this.config.set({ retina: on === true }); this.changed(); }
+
+  /** Takes over what the player changed inside the game. */
+  pull() { try { this.config.set({ custom: custom.pull(this.f, this.config.get().custom) }); } catch { /* keep the old choices */ } }
+
+  /** Starts the game again once the player quits it, so that changed mods are used. */
+  reopen(on) { this.again = Boolean(this.game) && on === true; this.changed(); return this.view(); }
 
   /** Used from the next start. */
   customise(id, value) { this.config.set({ custom: custom.change(this.config.get().custom, id, value) }); this.changed(); return this.view(); }

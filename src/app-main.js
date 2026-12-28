@@ -11,6 +11,7 @@ const versions = require('./launcher/versions');
 const profiles = require('./launcher/profiles');
 const install = require('./launcher/install');
 const { Bedrock } = require('./launcher/bedrock');
+const { BedrockOverlay } = require('./bedrock-overlay');
 const java = require('./launcher/java');
 const mods = require('./launcher/mods');
 const auth = require('./launcher/auth');
@@ -27,6 +28,7 @@ const SHORTCUTS = {
   next: 'CommandOrControl+Shift+Right',
   previous: 'CommandOrControl+Shift+Left',
   toggle: 'CommandOrControl+Shift+Space',
+  bedrock: 'CommandOrControl+Shift+B', // only while Bedrock runs
 };
 const SPOTIFY_PWA = path.join(os.homedir(), 'Applications', 'Chrome Apps.localized', 'Spotify.app');
 const RENDERER = path.join(__dirname, '..', 'renderer');
@@ -74,6 +76,7 @@ const webPrefs = {
   sandbox: true,
   nodeIntegration: false,
 };
+const overlay = new BedrockOverlay({ renderer: RENDERER, webPrefs, config: { get: () => store.getConfig().bedrock || {}, set: (patch) => store.setConfig({ bedrock: { ...store.getConfig().bedrock, ...patch } }) } });
 
 function createMainWindow() {
   mainWin = new BrowserWindow({
@@ -166,7 +169,7 @@ function peekHud() {
 }
 
 function broadcast(channel, payload) {
-  for (const w of [mainWin, hudWin]) {
+  for (const w of [mainWin, hudWin, ...(channel === 'bedrock:state' ? overlay.windows() : [])]) {
     if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
   }
 }
@@ -199,6 +202,7 @@ function registerShortcuts() {
         })
       : false;
   }
+  if (bedrock.game) globalShortcut.register(SHORTCUTS.bedrock, () => overlay.toggleMenu());
   for (const [k, ok] of Object.entries(shortcutState)) {
     if (!ok && (k === 'hud' || media)) console.warn(`[shortcuts] Could not register ${SHORTCUTS[k]} (another app may own it).`);
   }
@@ -467,7 +471,12 @@ handle('spotify:openUrl', (url) => {
 });
 
 // Bedrock Edition
-bedrock.on('state', (s) => broadcast('bedrock:state', s));
+let bedrockOn = false;
+bedrock.on('state', (s) => {
+  overlay.update(s);
+  if (Boolean(s.game) !== bedrockOn) { bedrockOn = Boolean(s.game); registerShortcuts(); }
+  broadcast('bedrock:state', s);
+});
 bedrock.on('notice', (t) => broadcast('bedrock:notice', t));
 handle('bedrock:state', () => bedrock.view());
 handle('bedrock:refresh', () => bedrock.refresh());
@@ -482,6 +491,8 @@ handle('bedrock:cancel', () => bedrock.cancel());
 handle('bedrock:play', (version) => (process.platform === 'win32' ? shell.openExternal('minecraft://') : bedrock.play(String(version))));
 handle('bedrock:stop', () => bedrock.stop());
 handle('bedrock:retina', (on) => bedrock.setRetina(on));
+handle('bedrock:reopen', (on) => bedrock.reopen(on));
+handle('bedrock:closeMenu', () => overlay.closeMenu());
 handle('bedrock:customise', (id, value) => bedrock.customise(String(id), value));
 handle('bedrock:folder', async (kind) => { const err = await shell.openPath(bedrock.folder(kind)); if (err) throw new Error(err); });
 

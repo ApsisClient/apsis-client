@@ -1,5 +1,6 @@
 // The player's choices for Bedrock: a performance preset, modules that change the game's own settings, and modules that
-// go into the Apsis resource pack (pack.js). Applied right before the game starts, while its files are closed.
+// are resource packs (pack.js). Applied right before the game starts, while its files are closed; what the player
+// changed inside the game is read back when it ends.
 const fs = require('node:fs');
 const path = require('node:path');
 const pack = require('./pack');
@@ -19,7 +20,10 @@ const PRESETS = {
 
 const MODULES = [
   { id: 'fps', group: 'Performance', name: 'FPS counter', text: "Shows frames per second with the Mac's own counter.", env: { MTL_HUD_ENABLED: '1', MTL_HUD_ELEMENTS: 'FPS', MTL_HUD_ALIGNMENT: 'topleft', MTL_HUD_SCALE: '0.1' } },
+  { id: 'clock', group: 'Overlay', name: 'Clock', text: 'The time, in a small box you can drag.', live: true },
+  { id: 'playtime', group: 'Overlay', name: 'Play time', text: 'How long you have been playing, in the same box.', live: true },
   { id: 'menu', group: 'Look', name: 'Apsis menu', text: 'Apsis title and a starry sky behind the main menu.', on: true },
+  { id: 'cleanMenu', group: 'Look', name: 'Clean menu', text: 'Dark glass buttons, without the shop, event advert and yellow text.', on: true },
   { id: 'crosshair', group: 'Look', name: 'Crosshair', text: 'A different crosshair shape.', options: names(pack.CROSSHAIRS) },
   { id: 'hotbar', group: 'Look', name: 'Apsis hotbar', text: 'Dark see-through hotbar with a coloured edge.', options: colours },
   { id: 'hearts', group: 'Look', name: 'Heart colour', text: 'Hearts in another colour.', options: colours },
@@ -61,7 +65,7 @@ function view(saved) {
   const c = clean(saved);
   return {
     preset: c.preset, presets: Object.entries(PRESETS).map(([id, p]) => ({ id, name: p.name, text: p.text })),
-    modules: MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, text: m.text, options: m.options || null, value: c[m.id] })),
+    modules: MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, text: m.text, options: m.options || null, value: c[m.id], live: m.live === true, pack: pack.PACKS.some((p) => Object.hasOwn(p.set(false), m.id)) })),
   };
 }
 
@@ -73,6 +77,8 @@ function wanted(c) {
   for (const m of MODULES) if (c[m.id]) Object.assign(w, m.set, m.key ? { [m.key]: Number(c[m.id]) } : {});
   return w;
 }
+
+const same = (a, b) => a === b || (a !== '' && b !== '' && Math.abs(Number(a) - Number(b)) < 1e-4);
 
 /**
  * Changes only settings the file already has. `memo` remembers what each was before and what Apsis made it, so that
@@ -87,7 +93,7 @@ function editOptions(text, want, memo = {}) {
     if (!at.has(k)) continue;
     const old = memo[k], now = get(k), ask = want[k] === undefined ? undefined : JSON.stringify(want[k]);
     if (old && old.ask === ask) { next[k] = old; continue; }
-    const was = old && now === old.set ? old.was : now; // before Apsis, or what the player chose since
+    const was = old && same(now, old.set) ? old.was : now; // before Apsis, or what the player chose since
     if (ask === undefined) { put(k, was); continue; }
     const w = want[k], set = typeof w === 'object' ? (Number(was) <= w.most ? was : String(w.most)) : String(w);
     put(k, set);
@@ -98,52 +104,64 @@ function editOptions(text, want, memo = {}) {
 
 const save = (file, body) => { fs.writeFileSync(`${file}.apsis`, body, { mode: 0o600 }); fs.renameSync(`${file}.apsis`, file); };
 
-/** Puts Apsis's pack on top of the packs that are on for every world, or takes it out. Other packs stay as they are. */
-function switchPack(file, on) {
-  let list = [];
-  if (fs.existsSync(file)) { list = JSON.parse(fs.readFileSync(file, 'utf8') || '[]'); if (!Array.isArray(list)) throw new Error('Unexpected pack list.'); }
-  const rest = list.filter((x) => x?.pack_id !== pack.UUID);
-  if (on ? list[0]?.pack_id === pack.UUID && rest.length === list.length - 1 : rest.length === list.length) return;
-  save(file, JSON.stringify(on ? [{ pack_id: pack.UUID, version: pack.VERSION }, ...rest] : rest));
+const readPacks = (file) => { const l = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8') || '[]') : []; if (!Array.isArray(l)) throw new Error('Unexpected pack list.'); return l; };
+const read = (f) => { try { return { options: {}, built: {}, lists: {}, ...JSON.parse(fs.readFileSync(path.join(f.root, 'custom.json'), 'utf8')) }; } catch { return { options: {}, built: {}, lists: {} }; } };
+const write = (f, memo) => save(path.join(f.root, 'custom.json'), JSON.stringify({ options: memo.options, built: memo.built, lists: memo.lists }));
+/** Every player who has settings on this Mac. */
+function players(f) {
+  const data = dataFolder(f), users = data && path.join(data, 'Users');
+  if (!users || !fs.existsSync(users)) return { users: null, all: [] };
+  const all = fs.readdirSync(users).map((id) => { const dir = path.join(users, id, 'games', 'com.mojang', 'minecraftpe'); return { id, dir, options: path.join(dir, 'options.txt'), packs: path.join(dir, 'global_resource_packs.json') }; });
+  return { users, all: all.filter((p) => fs.existsSync(p.options)) };
 }
 
 /** Answers with a list of problems to tell the player; the game can start either way. */
 async function apply(f, version, saved) {
-  const data = dataFolder(f), users = data && path.join(data, 'Users'), notes = [];
-  if (!users || !fs.existsSync(users)) return notes; // the game's own first start makes these folders
-  const c = clean(saved), mojang = (id) => path.join(users, id, 'games', 'com.mojang'), memoFile = path.join(f.root, 'custom.json');
-  let memo = { options: {}, pack: '' };
-  try { memo = { ...memo, ...JSON.parse(fs.readFileSync(memoFile, 'utf8')) }; } catch { /* first time */ }
-
-  const dir = path.join(mojang('Shared'), 'resource_packs', 'ApsisClient');
-  const parts = pack.PARTS.filter((id) => c[id]);
-  let on = parts.length > 0;
+  const { users, all } = players(f), notes = [];
+  if (!users) return notes; // the game's own first start makes these folders
+  const c = clean(saved), memo = read(f), dir = path.join(users, 'Shared', 'games', 'com.mojang', 'resource_packs');
   try {
-    const want = JSON.stringify([pack.REV, version, parts.map((id) => [id, c[id]])]);
-    if (!on) pack.drop(dir);
-    else if (memo.pack !== want || !fs.existsSync(path.join(dir, 'manifest.json'))) {
-      const skipped = await pack.build(f.game(version), dir, c);
-      if (skipped.length) notes.push(`Not possible with this Bedrock version: ${skipped.map((id) => MODULES.find((m) => m.id === id).name).join(', ')}.`);
-    }
-    memo.pack = on ? want : '';
-  } catch (e) { on = fs.existsSync(path.join(dir, 'manifest.json')); notes.push(`Couldn't update the Apsis pack: ${e.message}`); }
-
-  for (const id of fs.readdirSync(users)) {
-    const folder = path.join(mojang(id), 'minecraftpe'), file = path.join(folder, 'options.txt');
-    if (!fs.existsSync(file)) continue;
+    const failed = (await pack.build(f.game(version), version, dir, c, memo.built)).filter((p) => p.get(c));
+    if (failed.length) notes.push(`Not possible with this Bedrock version: ${failed.map((p) => p.name).join(', ')}.`);
+  } catch (e) { notes.push(`Couldn't update the Apsis packs: ${e.message}`); }
+  for (const p of all) {
     try {
-      const text = fs.readFileSync(file, 'utf8'), r = editOptions(text, wanted(c), memo.options[id]);
+      const text = fs.readFileSync(p.options, 'utf8'), r = editOptions(text, wanted(c), memo.options[p.id]);
       if (r.text !== text) {
-        const first = path.join(folder, 'options.before-apsis.txt');
+        const first = path.join(p.dir, 'options.before-apsis.txt');
         if (!fs.existsSync(first)) fs.writeFileSync(first, text);
-        save(file, r.text);
+        save(p.options, r.text);
       }
-      memo.options[id] = r.memo;
-      switchPack(path.join(folder, 'global_resource_packs.json'), on);
+      memo.options[p.id] = r.memo;
+      const now = readPacks(p.packs), next = pack.writeList(now, c, dir);
+      if (JSON.stringify(next) !== JSON.stringify(now)) save(p.packs, JSON.stringify(next));
+      memo.lists[p.id] = pack.readList(next);
     } catch (e) { notes.push(`Couldn't change the game's settings: ${e.message}`); }
   }
-  save(memoFile, JSON.stringify(memo));
+  write(f, memo);
   return notes;
 }
 
-module.exports = { apply, change, view, env, clean, editOptions, switchPack, wanted, MODULES, PRESETS };
+/** After a game: the choices, with what the player changed in the game's own menus. */
+function pull(f, saved) {
+  const memo = read(f), c = clean(saved);
+  // The player who just played is the one whose settings were saved last.
+  const p = players(f).all.sort((a, b) => fs.statSync(b.options).mtimeMs - fs.statSync(a.options).mtimeMs)[0];
+  if (!p) return c;
+  try {
+    const old = memo.lists[p.id], now = old && pack.readList(readPacks(p.packs));
+    for (const x of now ? pack.PACKS : []) if (now[x.id] !== null && now[x.id] !== old[x.id]) Object.assign(c, x.set(now[x.id]));
+    if (now) memo.lists[p.id] = now;
+    const lines = new Map(fs.readFileSync(p.options, 'utf8').split(/\r?\n/).map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1)]));
+    const did = memo.options[p.id] || {};
+    for (const m of MODULES) {
+      if (!c[m.id]) continue;
+      const moved = Object.keys(m.set || (m.key ? { [m.key]: 1 } : {})).filter((k) => did[k] && lines.has(k) && did[k].ask === JSON.stringify(wanted(c)[k]) && !same(lines.get(k), did[k].set));
+      if (moved.length) c[m.id] = m.key ? m.options.find((o) => same(o.id, lines.get(m.key)))?.id || false : false;
+    }
+    write(f, memo);
+  } catch { /* unreadable: keep what Apsis has */ }
+  return clean(c);
+}
+
+module.exports = { apply, pull, change, view, env, clean, editOptions, wanted, MODULES, PRESETS };

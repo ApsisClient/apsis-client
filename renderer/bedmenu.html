@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: data:;" />
+  <title>Apsis mods</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    html, body { background: transparent; overflow: hidden; height: 100%; }
+    .menu { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 18px; background: rgba(14, 14, 20, .96); border: 1px solid var(--border-strong); overflow: hidden; }
+    .menu header { -webkit-app-region: drag; display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .menu header img { width: 32px; height: 32px; }
+    .menu header h1 { font-size: 18px; flex: 1; }
+    .menu header button { -webkit-app-region: no-drag; }
+    .menu main { flex: 1; overflow-y: auto; padding: 4px 20px 20px; }
+    .menu main::-webkit-scrollbar { width: 10px; }
+    .menu main::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+    .menu footer { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-top: 1px solid var(--border); }
+    .menu footer p { margin: 0; flex: 1; font-size: 12.5px; color: var(--muted); }
+    .menu .module-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  </style>
+</head>
+<body>
+  <div class="menu">
+    <header><img src="logo.png" alt="" /><h1>Apsis mods</h1><button class="btn small" id="close">Close <kbd>esc</kbd></button></header>
+    <main>
+      <div id="bedPresets"></div>
+      <input class="search" id="bedFilter" placeholder="Filter modules" spellcheck="false" />
+      <div id="bedModules"></div>
+    </main>
+    <footer><p id="note"></p><button class="btn primary" id="again"></button></footer>
+  </div>
+  <script src="bedmodules.js"></script>
+  <script src="bedmenu.js"></script>
+</body>
+</html>

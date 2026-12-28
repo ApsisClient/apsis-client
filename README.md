@@ -76,8 +76,10 @@ Everything is in `~/Library/Application Support/lunar-companion/bedrock`: `engin
 
 **Mods → Bedrock** has a graphics preset (Smooth by default: no Vibrant Visuals, up to 10 chunks) and modules. They're applied right before the game starts (`custom.js`):
 - settings in the game's `options.txt` (the first original is kept as `options.before-apsis.txt`; turning a module off puts the old value back, and changes made in the game are respected);
-- the Apsis resource pack (`pack.js`), made on the Mac from the player's own game files and switched on for all worlds in `global_resource_packs.json`;
+- one resource pack per mod (`pack.js`), made on the Mac from the player's own game files and switched on for all worlds in `global_resource_packs.json`. All of them are installed, also the ones that are off, with their colours and shapes as the pack's own options;
 - the FPS counter, which is macOS's own Metal HUD.
+
+**While playing**, ⌘⇧B opens the same modules over the game (`src/bedrock-overlay.js`). The overlay modules (clock, play time) change at once; the rest needs a restart, and *Reopen when I quit* does that part. In the game's main menu the packs can also be switched under **Settings → Global Resources** (Bedrock doesn't allow it inside a world). What was changed in the game is read back when it closes.
 
 Nothing is injected into the game, so in-game mods that need code (keystrokes, CPS, zoom) are Java Edition only. Settings are first applied on the second start, because the game creates its files on the first. On Windows the tab opens Minecraft for Windows. Code: `src/launcher/bedrock/` (credits in its `NOTICE.md`). Tests with stand-ins: `ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_bedrock.js [--net]`.
 

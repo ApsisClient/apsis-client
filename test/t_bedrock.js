@@ -202,25 +202,45 @@ function standIns(f, dir, out) {
     const img = png.map(png.blank(5, 3), (r, g, b, a, x, y) => [x * 50, y * 90, 7, 255 - x]), back = png.decode(png.encode(img)); assert(back.data.equals(img.data)); assert.throws(() => png.decode(Buffer.alloc(40)));
     const arc = (files) => { const e = Object.entries(files).map(([n, d]) => [n, Buffer.from(d)]), head = Buffer.alloc(16 + 256 * e.length); Buffer.from('7d2725b1a0527026', 'hex').copy(head); head.writeUInt32LE(e.length, 8); let at = 0; e.forEach(([n, d], i) => { const o = 16 + 256 * i; head[o] = n.length; head.write(n, o + 1); head.writeUInt32LE(at, o + 248); head.writeUInt32LE(d.length, o + 252); at += d.length; }); return Buffer.concat([head, ...e.map((x) => x[1])]); };
     const solid = (w, h, c) => png.encode(png.map(png.blank(w, h), () => c)), fogOf = (end) => JSON.stringify({ format_version: '1.16.100', 'minecraft:fog_settings': { description: { identifier: 'minecraft:fog_default' }, distance: { air: { fog_start: 0.5, fog_end: 1 }, water: { fog_start: 0, fog_end: end, render_distance_type: 'fixed' }, lava: { fog_end: 0.6 } } } });
+    const row = (n) => ({ [`${n}@start.stacked_row`]: {} }), label = { controls: [{ label: {} }, { label_background: { alpha: 0.6 } }] };
+    const screen = JSON.stringify({ namespace: 'start', main_buttons_panel: { controls: [{ stacked_rows: { controls: [row('play'), row('new_in_this_version'), row('store')] } }] }, copyright: label, version: label });
     const f = tools.folders(path.join(tmp, 'custom')), rp = path.join(f.game(V), 'data', 'resource_packs'); tools.ensure(f);
     put(path.join(rp, 'vanilla', '__brarchive', 'textures', 'ui.brarchive'), arc({ 'heart.png': solid(9, 9, [255, 0, 0, 255]), 'heart_half.png': solid(9, 9, [255, 0, 0, 255]), 'heart_flash.png': solid(9, 9, [0, 0, 0, 255]), 'heart_flash_half.png': solid(9, 9, [255, 255, 255, 255]) }));
+    put(path.join(rp, 'vanilla', '__brarchive', 'ui.brarchive'), arc({ 'start_screen.json': screen }));
     put(path.join(rp, 'vanilla_1.9.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(10) })); put(path.join(rp, 'vanilla_1.21.0', '__brarchive', 'fogs.brarchive'), arc({ 'default.json': fogOf(20), 'bad.json': '{' }));
     const users = path.join(f.prefix, 'drive_c', 'users', 'me', 'AppData', 'Roaming', 'Minecraft Bedrock', 'Users');
     assert.deepEqual(await custom.apply(f, V, {}), []); // before the game's first start
     const pe = path.join(users, '123', 'games', 'com.mojang', 'minecraftpe'), other = { pack_id: 'other', version: [1, 0, 0] }, list = path.join(pe, 'global_resource_packs.json'), read = () => JSON.parse(fs.readFileSync(list, 'utf8'));
-    put(path.join(pe, 'options.txt'), 'graphics_mode:2\n'); put(list, JSON.stringify([other]));
-    const notes = await custom.apply(f, V, { hearts: 'blue', clearWater: true, lowFire: true });
+    put(path.join(pe, 'options.txt'), 'graphics_mode:2\ngfx_gamma:0.5\n'); put(list, JSON.stringify([other]));
+    const chosen = { hearts: 'blue', clearWater: true, lowFire: true, bright: true }, notes = await custom.apply(f, V, chosen);
     assert.equal(notes.length, 1); assert.match(notes[0], /Low fire/); // this stand-in game has no fire texture
-    const dir = path.join(users, 'Shared', 'games', 'com.mojang', 'resource_packs', 'ApsisClient');
-    assert.deepEqual([...png.decode(fs.readFileSync(path.join(dir, 'textures/ui/heart.png'))).data.subarray(0, 4)], [91, 140, 255, 255]);
-    const d = JSON.parse(fs.readFileSync(path.join(dir, 'fogs/default.json')))['minecraft:fog_settings'].distance; assert.equal(d.water.fog_end, 60); assert.equal(d.lava.fog_end, 0.6); assert.equal(d.air.fog_start, 0.5);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'))).header.uuid, pack.UUID); assert(fs.existsSync(path.join(dir, 'textures/ui/panorama_5.png')) && fs.existsSync(path.join(dir, 'textures/ui/title.png')));
-    assert.deepEqual(read().map((x) => x.pack_id), [pack.UUID, 'other']); assert.equal(fs.readFileSync(path.join(pe, 'options.txt'), 'utf8'), 'graphics_mode:1\n'); assert.equal(fs.readFileSync(path.join(pe, 'options.before-apsis.txt'), 'utf8'), 'graphics_mode:2\n');
-    const made = fs.statSync(dir).ino; assert.deepEqual(await custom.apply(f, V, { hearts: 'blue', clearWater: true, lowFire: true }), []); assert.equal(fs.statSync(dir).ino, made); // nothing to do
-    await custom.apply(f, V, { menu: false, preset: 'game' });
-    assert(!fs.existsSync(dir)); assert.deepEqual(read(), [other]); assert.equal(fs.readFileSync(path.join(pe, 'options.txt'), 'utf8'), 'graphics_mode:2\n');
-    put(path.join(dir, 'manifest.json'), '{"header":{"uuid":"someone else"}}'); assert.match((await custom.apply(f, V, {}))[0], /Another pack/); assert(fs.existsSync(path.join(dir, 'manifest.json')));
-    ok('the Apsis pack: made, switched on above other packs, taken out again');
+    const packs = path.join(users, 'Shared', 'games', 'com.mojang', 'resource_packs'), at = (id, ...x) => path.join(packs, `Apsis-${id}`, ...x), id = (n) => pack.PACKS.find((p) => p.id === n).uuid, json = (file) => JSON.parse(fs.readFileSync(file));
+    const red = (...x) => [...png.decode(fs.readFileSync(at('hearts', ...x, 'textures/ui/heart.png'))).data.subarray(0, 4)];
+    assert.deepEqual(red(), [91, 140, 255, 255]); assert.deepEqual(red('subpacks/violet'), [143, 107, 255, 255]);
+    const dist = (...x) => json(at('fog', ...x, 'fogs/default.json'))['minecraft:fog_settings'].distance; let d = dist(); assert.equal(d.water.fog_end, 60); assert.equal(d.lava.fog_end, 0.6); assert.equal(d.air.fog_start, 0.5);
+    d = dist('subpacks/far'); assert.equal(d.water.fog_end, 20); assert.equal(d.air.fog_start, 0.95);
+    assert(fs.existsSync(at('menu', 'textures/ui/panorama_5.png')) && fs.existsSync(at('menu', 'textures/ui/title.png')));
+    const ui = json(at('cleanMenu', 'ui/start_screen.json')); assert.deepEqual(ui.main_buttons_panel.controls[0].stacked_rows.controls, [row('play'), row('new_in_this_version')], 'only the shop row goes'); assert.equal(ui.version.controls[1].label_background.alpha, 0);
+    assert.equal(new Set(pack.PACKS.map((p) => p.uuid)).size, pack.PACKS.length); assert(!fs.existsSync(at('lowFire')));
+    assert.deepEqual(read(), [{ pack_id: id('cleanMenu'), version: [1, 0, 0] }, { pack_id: id('menu'), version: [1, 0, 0] }, { pack_id: id('hearts'), version: [1, 0, 0], subpack: 'blue' }, { pack_id: id('fog'), version: [1, 0, 0], subpack: 'water' }, other]);
+    const opt = path.join(pe, 'options.txt'); assert.equal(fs.readFileSync(opt, 'utf8'), 'graphics_mode:1\ngfx_gamma:1\n'); assert.equal(fs.readFileSync(path.join(pe, 'options.before-apsis.txt'), 'utf8'), 'graphics_mode:2\ngfx_gamma:0.5\n');
+    const made = fs.statSync(at('hearts')).ino; await custom.apply(f, V, chosen); assert.equal(fs.statSync(at('hearts')).ino, made); // nothing to do
+    ok('packs: one per mod, with colours to pick from, on above other packs');
+
+    assert.deepEqual(custom.pull(f, chosen), custom.clean(chosen), 'nothing changed in the game');
+    // In the game: another heart colour, fog off, glint on, gamma lowered. Meanwhile in Apsis: the menu turned off.
+    put(list, JSON.stringify([other, { pack_id: id('glint'), version: [1, 0, 0], subpack: 'gold' }, { pack_id: id('cleanMenu'), version: [1, 0, 0] }, { pack_id: id('menu'), version: [1, 0, 0] }, { pack_id: id('hearts'), version: [1, 0, 0], subpack: 'pink' }]));
+    put(opt, 'graphics_mode:1\ngfx_gamma:0.7\n');
+    const after = custom.pull(f, { ...chosen, menu: false });
+    assert.deepEqual([after.hearts, after.clearWater, after.glint, after.bright, after.menu, after.lowFire], ['pink', false, 'gold', false, false, true]);
+    await custom.apply(f, V, after); assert.deepEqual(read().map((x) => x.pack_id), [id('cleanMenu'), id('hearts'), other.pack_id]); assert.match(fs.readFileSync(opt, 'utf8'), /gamma:0\.7/);
+    ok('changes made inside the game come back to Apsis');
+
+    await custom.apply(f, V, { menu: false, cleanMenu: false, preset: 'game' });
+    assert.deepEqual(read(), [other]); assert.match(fs.readFileSync(opt, 'utf8'), /^graphics_mode:2\n/);
+    const old = path.join(packs, 'ApsisClient', 'manifest.json'); put(old, '{"header":{"uuid":"6d1b7c0e-52f4-4c0a-9a53-0c1e7ab5d9f1"}}'); await custom.apply(f, V, {}); assert(!fs.existsSync(old));
+    put(old, '{"header":{"uuid":"someone else"}}'); assert.match((await custom.apply(f, V, {}))[0], /Another pack/); assert(fs.existsSync(old));
+    ok('packs: taken out again, other folders stay');
   }
 
   // ---- registry file and saved token
@@ -274,6 +294,8 @@ function standIns(f, dir, out) {
   ok('after the game: sign-in taken back, RAM disk gone');
   fake('export FAKE_RUN=unowned'); await assert.rejects(b.play(V), /doesn't own/); assert(!fs.existsSync(f.session)); ok('play: says when the account has no licence');
   fake('export FAKE_CODE=5 FAKE_PLAY=1'); await b.play(V); while (b.game) await new Promise((r) => setTimeout(r, 200)); assert.match(b.view().error, /code 5/); ok('play: a crash is reported');
+  fake('export FAKE_PLAY=1'); await b.play(V); { const first = b.game.startedAt; assert.equal(b.reopen(true).again, true); while (!b.game || b.game.startedAt === first) await new Promise((r) => setTimeout(r, 50)); assert.equal(b.view().again, false); while (b.game) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 500)); assert(!b.game && !b.view().error); }
+  ok('reopen after quitting: once');
   await b.remove(V); assert(!b.view().versions[0].installed);
   await b.signOut('xbox'); assert(!b.view().xbox); assert.equal(vault.id, 'i'); await b.signOut('store'); assert(!b.view().store); ok('delete a version, sign out');
 

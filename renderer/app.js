@@ -78,7 +78,7 @@ function showView(name) {
 let edition = 'java';
 const SUBS = {
   playSub: { java: 'Your profiles. Any Minecraft version, vanilla or modded.', bedrock: 'Play with friends on phones, consoles and Windows.' },
-  modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Changes are used the next time it starts.' },
+  modsSub: { java: "Apsis modules, Modrinth mods and every jar in a profile's mods folder.", bedrock: 'Make Bedrock yours. Changes are used the next time it starts. While you play, press ⌘⇧B.' },
 };
 function setEdition(name) {
   edition = name === 'bedrock' ? 'bedrock' : 'java';
@@ -181,36 +181,16 @@ $('bedrockBody').addEventListener('click', async (e) => {
 });
 api.bedrock.onState(drawBedrock);
 
-let bedModsDrawn = '';
+const bedCards = window.bedModules({
+  presets: $('bedPresets'), modules: $('bedModules'), filter: $('bedFilter'),
+  change: async (id, value) => { try { drawBedrock(await api.bedrock.customise(id, value)); } catch (x) { toast(x.message, true); bedCards.draw(bed, true); } },
+});
 function drawBedMods() {
-  const c = bed.custom, usable = bed.support.ok && c, note = $('bedModsNote');
+  const usable = bed.support.ok, note = $('bedModsNote');
   note.hidden = usable && !bed.game;
-  note.textContent = usable ? 'Bedrock is running. Changes are used the next time it starts.' : 'Bedrock modules need Apsis on a Mac with Apple Silicon and macOS 15 or newer.';
-  $('bedFilter').hidden = !usable;
-  const q = $('bedFilter').value.trim().toLowerCase(), groups = {};
-  if (usable) for (const m of c.modules) if (!q || `${m.name} ${m.text} ${m.group}`.toLowerCase().includes(q)) (groups[m.group] ||= []).push(m);
-  const presets = usable ? `<div class="module-group"><h3>Graphics</h3><div class="module-grid">${c.presets.map((p) => `
-      <button class="module-card ${p.id === c.preset ? 'on' : ''}" data-bedmod="preset" data-to="${esc(p.id)}" aria-pressed="${p.id === c.preset}"><div class="mt"><b>${esc(p.name)}</b><small>${esc(p.text)}</small></div><span class="bed-dot">${p.id === c.preset ? '✓' : ''}</span></button>`).join('')}</div></div>` : '';
-  const cards = Object.keys(groups).map((g) => `<div class="module-group"><h3>${esc(g)} <span class="count">${groups[g].filter((m) => m.value).length}/${groups[g].length}</span></h3><div class="module-grid">${groups[g].map((m) => {
-    const text = `<div class="mt"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></div>`;
-    return m.options
-      ? `<label class="module-card ${m.value ? 'on' : ''}">${text}<select class="select" data-bedpick="${esc(m.id)}" aria-label="${esc(m.name)}"><option value="">Off</option>${m.options.map((o) => `<option value="${esc(o.id)}"${o.id === m.value ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`
-      : `<button class="module-card ${m.value ? 'on' : ''}" data-bedmod="${esc(m.id)}" aria-pressed="${Boolean(m.value)}">${text}<span class="switch ${m.value ? 'on' : ''}"></span></button>`;
-  }).join('')}</div></div>`).join('') || (usable ? '<p class="muted">No modules match.</p>' : '');
-  if (presets + cards === bedModsDrawn) return;
-  bedModsDrawn = presets + cards;
-  const at = document.activeElement?.dataset || {}, focus = at.bedpick ? `[data-bedpick="${at.bedpick}"]` : at.bedmod ? `[data-bedmod="${at.bedmod}"]${at.to ? `[data-to="${at.to}"]` : ''}` : '';
-  $('bedPresets').innerHTML = presets;
-  $('bedModules').innerHTML = cards;
-  if (focus) document.querySelector(focus)?.focus();
+  note.textContent = usable ? 'Bedrock is running. Overlay modules change now, the rest the next time it starts. In the game, press ⌘⇧B for this menu.' : 'Bedrock modules need Apsis on a Mac with Apple Silicon and macOS 15 or newer.';
+  bedCards.draw(usable ? bed : null);
 }
-async function bedCustomise(id, value) {
-  try { drawBedrock(await api.bedrock.customise(id, value)); } catch (e) { toast(e.message, true); bedModsDrawn = ''; drawBedMods(); }
-}
-$('bedFilter').addEventListener('input', drawBedMods);
-$('bedPresets').addEventListener('click', (e) => { const c = e.target.closest('[data-bedmod]'); if (c) bedCustomise('preset', c.dataset.to); });
-$('bedModules').addEventListener('click', (e) => { const c = e.target.closest('[data-bedmod]'); if (c) bedCustomise(c.dataset.bedmod, !bed.custom.modules.find((m) => m.id === c.dataset.bedmod).value); });
-$('bedModules').addEventListener('change', (e) => { const s = e.target.closest('[data-bedpick]'); if (s) bedCustomise(s.dataset.bedpick, s.value || false); });
 api.bedrock.onNotice((t) => toast(t, true));
 
 // ---------- account ----------

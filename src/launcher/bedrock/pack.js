@@ -1,11 +1,16 @@
-// Makes the Apsis resource pack for Bedrock on this Mac. Changed textures start from the player's own copy of the
-// game, so nothing from the game is shipped with Apsis.
+// Makes the Apsis resource packs for Bedrock on this Mac: one per mod, so each can be switched inside the game too
+// (Settings > Global Resources). Colours and shapes are the pack's own options there. Changed textures start from the
+// player's own copy of the game, so nothing from the game is shipped with Apsis.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const png = require('./png');
 
-const UUID = '6d1b7c0e-52f4-4c0a-9a53-0c1e7ab5d9f1', MODULE = 'b3a9a6de-7c0e-4b5d-8f27-51f3f2c84a60', VERSION = [1, 0, 0];
+const VERSION = [1, 0, 0];
 const REV = 1; // raise when the drawings below change
+const OLD = '6d1b7c0e-52f4-4c0a-9a53-0c1e7ab5d9f1'; // the single pack Apsis made before
+/** The same id on every Mac, made from a name. */
+const uuid = (name) => { const h = crypto.createHash('sha1').update(`apsis-bedrock:${name}`).digest(); h[6] = (h[6] & 15) | 80; h[8] = (h[8] & 63) | 128; return h.toString('hex', 0, 16).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); };
 const COLOURS = { violet: [143, 107, 255], blue: [91, 140, 255], cyan: [70, 210, 230], green: [80, 210, 120], gold: [246, 180, 60], pink: [255, 110, 190], white: [235, 235, 245] };
 
 // ---- reading the game's files. An archive is: 8 magic bytes, count, version, then 256-byte entries
@@ -39,6 +44,10 @@ function reader(gameDir) {
     texture(dir, name) {
       for (const l of all) { const b = load(path.join(l, 'textures', `${dir}.brarchive`))?.get(`${name}.png`); if (b) return png.decode(b); }
       throw new Error(`The game has no texture ${dir}/${name}.`);
+    },
+    ui(name) {
+      for (const l of all) { const b = load(path.join(l, 'ui.brarchive'))?.get(name); if (b) return JSON.parse(b); }
+      throw new Error(`The game has no screen ${name}.`);
     },
     fogs() {
       const out = new Map();
@@ -100,70 +109,126 @@ function sky(face, size) {
   });
 }
 
-/** What each choice puts in the pack: file name -> contents. */
-const MAKERS = {
-  async menu(on, game, put) {
-    put('textures/ui/title.png', fs.readFileSync(path.join(__dirname, 'title.png')));
-    for (let i = 0; i < 6; i++) { put(`textures/ui/panorama_${i}.png`, sky(i, 512)); await new Promise(setImmediate); }
-  },
-  crosshair: (shape, game, put) => put('textures/ui/cross_hair.png', crosshair(shape)),
-  hotbar(colour, game, put) {
-    for (const n of [...Array(9).keys()].map((i) => `hotbar_${i}`).concat('hotbar_start_cap', 'hotbar_end_cap')) put(`textures/ui/${n}.png`, slot(game.texture('ui', n), COLOURS[colour]));
-    put('textures/ui/selected_hotbar_slot.png', picked(game.texture('ui', 'selected_hotbar_slot'), COLOURS[colour]));
-  },
-  hearts(colour, game, put) { for (const n of ['heart', 'heart_half', 'heart_flash', 'heart_flash_half']) put(`textures/ui/${n}.png`, heart(game.texture('ui', n), COLOURS[colour])); },
-  glint(colour, game, put) { for (const n of ['enchanted_item_glint', 'enchanted_actor_glint']) put(`textures/misc/${n}.png`, tint(game.texture('misc', n), COLOURS[colour])); },
-  lowFire(on, game, put) { for (const n of ['fire_0', 'fire_1']) put(`textures/blocks/${n}.png`, lowFire(game.texture('blocks', n))); },
-  clearGlass(on, game, put) { put('textures/blocks/glass.png', png.map(game.texture('blocks', 'glass'), (r, g, b, a, x, y) => (x % 15 && y % 15 ? [r, g, b, 0] : [r, g, b, a]))); },
-  noPumpkin: (on, game, put) => put('textures/misc/pumpkinblur.png', png.blank(16, 16)),
-  lightRain(on, game, put) { put('textures/environment/weather.png', png.map(game.texture('environment', 'weather'), (r, g, b, a) => [r, g, b, a * 0.3])); },
+// ---- the cleaner main menu: same buttons and actions, fewer adverts, dark see-through buttons
+const box = (fill, line) => png.map(png.blank(4, 4), (r, g, b, a, x, y) => (y === 0 ? line : fill));
+const BUTTONS = {
+  apsis_button: box([22, 20, 38, 190], [120, 112, 170, 150]), apsis_button_hover: box([104, 80, 214, 225], [190, 176, 255, 230]), apsis_button_press: box([74, 54, 168, 235], [140, 122, 230, 220]),
+  apsis_play: box([112, 84, 232, 235], [196, 180, 255, 240]), apsis_play_hover: box([134, 106, 250, 245], [220, 208, 255, 250]),
 };
-const FOG = {
-  clearWater(d) { if (d.water) Object.assign(d.water, { fog_start: 0, fog_end: Math.max(60, d.water.render_distance_type === 'fixed' ? d.water.fog_end || 0 : 0), render_distance_type: 'fixed' }); },
-  lessFog(d) { if (d.air) Object.assign(d.air, { fog_start: 0.95, fog_end: 1, render_distance_type: 'render' }); },
+const look = (plain, hover) => ({ $default_button_texture: `textures/ui/${plain}`, $hover_button_texture: `textures/ui/${hover}`, $pressed_button_texture: 'textures/ui/apsis_button_press' });
+const white = [1, 1, 1], edge = [0.16, 0.14, 0.28];
+/** Set on a whole screen; every button in it takes these. */
+const STYLE = {
+  ...look('apsis_button', 'apsis_button_hover'), $light_button_default_text_color: [0.92, 0.92, 1], $light_button_hover_text_color: white, $light_button_pressed_text_color: white,
+  $light_glyph_default_color: [0.92, 0.92, 1], $light_glyph_hover_color: white, $light_border_default_color: edge, $light_border_hover_color: [0.75, 0.68, 1], $light_border_pressed_color: [0.75, 0.68, 1],
+  $dark_border_default_color: edge, $dark_border_hover_color: [0.75, 0.68, 1],
 };
-const PARTS = [...Object.keys(MAKERS), ...Object.keys(FOG)];
-
-/** Writes the pack to `dir`. A part that this game version doesn't support is left out and named in the answer. */
-async function build(gameDir, dir, choices) {
-  const files = new Map(), skipped = [], game = reader(gameDir);
-  for (const [id, make] of Object.entries(MAKERS)) {
-    if (!choices[id]) continue;
-    const mine = new Map();
-    try { await make(choices[id], game, (name, x) => mine.set(name, Buffer.isBuffer(x) ? x : png.encode(x))); mine.forEach((v, k) => files.set(k, v)); } catch { skipped.push(id); }
-  }
-  const fog = Object.keys(FOG).filter((id) => choices[id]);
-  if (fog.length) {
-    try {
-      for (const { name, json } of game.fogs().values()) {
-        const d = json['minecraft:fog_settings'].distance;
-        if (!d || !/^[\w.-]+\.json$/.test(name)) continue;
-        for (const id of fog) FOG[id](d);
-        files.set(`fogs/${name}`, Buffer.from(JSON.stringify(json)));
-      }
-    } catch { skipped.push(...fog); }
-  }
-  files.set('pack_icon.png', fs.readFileSync(path.join(__dirname, 'pack_icon.png')));
-  files.set('manifest.json', Buffer.from(JSON.stringify({
-    format_version: 2,
-    header: { name: 'Apsis Client', description: 'Made by Apsis from your choices in Mods > Bedrock.', uuid: UUID, version: VERSION, min_engine_version: [1, 21, 0] },
-    modules: [{ type: 'resources', uuid: MODULE, version: VERSION }],
-  }, null, 2)));
-  const next = `${dir}.new`;
-  fs.rmSync(next, { recursive: true, force: true });
-  for (const [name, body] of files) { const at = path.join(next, name); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, body); }
-  drop(dir);
-  fs.renameSync(next, dir);
-  return skipped;
+const nameOf = (control) => Object.keys(control)[0];
+function cleanMenu(on, game, put) {
+  const start = game.ui('start_screen.json');
+  for (const [n, img] of Object.entries(BUTTONS)) { put(`textures/ui/${n}.png`, img); put(`textures/ui/${n}.json`, Buffer.from('{"nineslice_size":1,"base_size":[4,4]}')); }
+  // Take the shop row out of the game's own list of rows, whatever else this version has in it.
+  const main = start.main_buttons_panel, rows = main.controls[0].stacked_rows.controls, shop = rows.filter((c) => nameOf(c).startsWith('store@'));
+  if (!shop.length || !rows.some((c) => nameOf(c).startsWith('play@'))) throw new Error('Different menu.');
+  main.controls[0].stacked_rows.controls = rows.filter((c) => !shop.includes(c));
+  const plain = (n) => { for (const c of start[n].controls) if (c.label_background) c.label_background.alpha = 0; return { controls: start[n].controls }; };
+  put('ui/start_screen.json', Buffer.from(JSON.stringify({
+    namespace: 'start', start_screen_content: STYLE, main_buttons_panel: { controls: main.controls },
+    play_button: look('apsis_play', 'apsis_play_hover'), realms_button: look('apsis_button', 'apsis_button_hover'),
+    gathering_panel: { ignored: true }, copyright: plain('copyright'), version: plain('version'),
+  })));
+  put('ui/ui_art_assets_common.json', Buffer.from(JSON.stringify({ namespace: 'common_art', splash_text: { ignored: true, visible: false } })));
+  put('ui/pause_screen.json', Buffer.from(JSON.stringify({ namespace: 'pause', pause_screen_content: STYLE, return_to_game_button: look('apsis_play', 'apsis_play_hover') })));
 }
 
-/** Deletes the pack folder, but only if it is ours. */
-function drop(dir) {
+function fog(kind, game, put) {
+  for (const { name, json } of game.fogs().values()) {
+    const d = json['minecraft:fog_settings'].distance;
+    if (!d || !/^[\w.-]+\.json$/.test(name)) continue;
+    if (kind !== 'far' && d.water) Object.assign(d.water, { fog_start: 0, fog_end: Math.max(60, d.water.render_distance_type === 'fixed' ? d.water.fog_end || 0 : 0), render_distance_type: 'fixed' });
+    if (kind !== 'water' && d.air) Object.assign(d.air, { fog_start: 0.95, fog_end: 1, render_distance_type: 'render' });
+    put(`fogs/${name}`, Buffer.from(JSON.stringify(json)));
+  }
+}
+
+const cap = (id) => (id.length === 1 ? id.toUpperCase() : id[0].toUpperCase() + id.slice(1));
+const list = (o) => Object.fromEntries(Object.keys(o).map((id) => [id, cap(id)]));
+const heartNames = ['heart', 'heart_half', 'heart_flash', 'heart_flash_half'];
+/** make(value, game, put): put(file name, picture or bytes). `options` are the values a player can pick between. */
+const PACKS = [
+  { id: 'cleanMenu', name: 'Clean menu', make: cleanMenu },
+  { id: 'menu', name: 'Apsis menu', async make(on, game, put) {
+    put('textures/ui/title.png', fs.readFileSync(path.join(__dirname, 'title.png')));
+    for (let i = 0; i < 6; i++) { put(`textures/ui/panorama_${i}.png`, sky(i, 512)); await new Promise(setImmediate); }
+  } },
+  { id: 'crosshair', name: 'Crosshair', options: list(CROSSHAIRS), make: (shape, game, put) => put('textures/ui/cross_hair.png', crosshair(shape)) },
+  { id: 'hotbar', name: 'Hotbar', options: list(COLOURS), make(colour, game, put) {
+    for (const n of [...Array(9).keys()].map((i) => `hotbar_${i}`).concat('hotbar_start_cap', 'hotbar_end_cap')) put(`textures/ui/${n}.png`, slot(game.texture('ui', n), COLOURS[colour]));
+    put('textures/ui/selected_hotbar_slot.png', picked(game.texture('ui', 'selected_hotbar_slot'), COLOURS[colour]));
+  } },
+  { id: 'hearts', name: 'Hearts', options: list(COLOURS), make(colour, game, put) { for (const n of heartNames) put(`textures/ui/${n}.png`, heart(game.texture('ui', n), COLOURS[colour])); } },
+  { id: 'glint', name: 'Enchantment glint', options: list(COLOURS), make(colour, game, put) { for (const n of ['enchanted_item_glint', 'enchanted_actor_glint']) put(`textures/misc/${n}.png`, tint(game.texture('misc', n), COLOURS[colour])); } },
+  { id: 'lowFire', name: 'Low fire', make(on, game, put) { for (const n of ['fire_0', 'fire_1']) put(`textures/blocks/${n}.png`, lowFire(game.texture('blocks', n))); } },
+  { id: 'noPumpkin', name: 'Clear pumpkin', make: (on, game, put) => put('textures/misc/pumpkinblur.png', png.blank(16, 16)) },
+  { id: 'fog', name: 'Water and fog', options: { water: 'Clear water', far: 'Less fog', both: 'Clear water and less fog' }, make: fog,
+    get: (c) => (c.clearWater ? (c.lessFog ? 'both' : 'water') : c.lessFog ? 'far' : false), set: (v) => ({ clearWater: v === 'water' || v === 'both', lessFog: v === 'far' || v === 'both' }) },
+  { id: 'lightRain', name: 'Light rain', make(on, game, put) { put('textures/environment/weather.png', png.map(game.texture('environment', 'weather'), (r, g, b, a) => [r, g, b, a * 0.3])); } },
+  { id: 'clearGlass', name: 'Clear glass', make(on, game, put) { put('textures/blocks/glass.png', png.map(game.texture('blocks', 'glass'), (r, g, b, a, x, y) => (x % 15 && y % 15 ? [r, g, b, 0] : [r, g, b, a]))); } },
+];
+for (const p of PACKS) { p.uuid = uuid(p.id); p.get ||= (c) => c[p.id]; p.set ||= (v) => ({ [p.id]: v }); }
+
+const folder = (dir, p) => path.join(dir, `Apsis-${p.id}`);
+/** Which pack a folder holds, or ''. */
+function owner(dir) { try { return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).header.uuid; } catch { return ''; } }
+/** Deletes a pack folder, but only if it is ours. */
+function drop(dir, id) {
   if (!fs.existsSync(dir)) return;
-  let id = '';
-  try { id = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).header.uuid; } catch { /* not ours */ }
-  if (id !== UUID) throw new Error("Another pack is using Apsis's pack folder.");
+  if (owner(dir) !== id) throw new Error(`Another pack is using the folder ${path.basename(dir)}.`);
   fs.rmSync(dir, { recursive: true });
 }
 
-module.exports = { build, drop, archive, reader, UUID, VERSION, REV, PARTS, COLOURS, CROSSHAIRS, sky };
+/**
+ * Makes every pack that is missing or out of date in `dir`; `built` remembers what is there. All of them are installed,
+ * also the ones that are off, so they can be turned on inside the game.
+ */
+async function build(gameDir, version, dir, choices, built) {
+  const game = reader(gameDir), failed = [];
+  drop(path.join(dir, 'ApsisClient'), OLD);
+  for (const p of PACKS) {
+    const at = folder(dir, p), chosen = p.options ? p.get(choices) || Object.keys(p.options)[0] : true, want = JSON.stringify([REV, version, chosen]);
+    if (built[p.id] === want && owner(at) === p.uuid) continue;
+    const files = new Map(), fill = (prefix) => (name, x) => files.set(prefix + name, Buffer.isBuffer(x) ? x : png.encode(x));
+    try {
+      await p.make(chosen, game, fill(''));
+      for (const v of Object.keys(p.options || {})) await p.make(v, game, fill(`subpacks/${v}/`));
+      files.set('pack_icon.png', fs.readFileSync(path.join(__dirname, 'pack_icon.png')));
+      files.set('manifest.json', Buffer.from(JSON.stringify({
+        format_version: 2,
+        header: { name: `Apsis: ${p.name}`, description: p.options ? 'Pick one with the gear.' : 'From Apsis Client.', uuid: p.uuid, version: VERSION, min_engine_version: [1, 21, 0] },
+        modules: [{ type: 'resources', uuid: uuid(`${p.id}/module`), version: VERSION }],
+        ...(p.options && { subpacks: Object.entries(p.options).map(([folder_name, name]) => ({ folder_name, name, memory_tier: 1 })) }),
+      }, null, 2)));
+      const next = path.join(path.dirname(dir), `.apsis-new-${p.id}`);
+      fs.rmSync(next, { recursive: true, force: true });
+      for (const [name, body] of files) { const f = path.join(next, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); }
+      drop(at, p.uuid);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.renameSync(next, at);
+      built[p.id] = want;
+    } catch { failed.push(p); delete built[p.id]; }
+  }
+  return failed;
+}
+
+/** The list of packs that are on for every world -> what each of ours is set to. */
+function readList(entries) {
+  return Object.fromEntries(PACKS.map((p) => { const e = entries.find((x) => x?.pack_id === p.uuid); return [p.id, !e ? false : !p.options ? true : Object.hasOwn(p.options, e.subpack) ? e.subpack : null]; }));
+}
+/** Ours first, then the player's other packs as they were. */
+function writeList(entries, choices, dir) {
+  const ours = new Set([OLD, ...PACKS.map((p) => p.uuid)]);
+  const on = PACKS.filter((p) => p.get(choices) && owner(folder(dir, p)) === p.uuid);
+  return [...on.map((p) => ({ pack_id: p.uuid, version: VERSION, ...(p.options && { subpack: p.get(choices) }) })), ...entries.filter((x) => !ours.has(x?.pack_id))];
+}
+
+module.exports = { build, readList, writeList, archive, reader, folder, PACKS, COLOURS, CROSSHAIRS, sky };

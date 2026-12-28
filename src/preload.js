@@ -119,6 +119,8 @@ contextBridge.exposeInMainWorld('companion', {
     play: (version) => call('bedrock:play', version),
     stop: () => call('bedrock:stop'),
     setRetina: (on) => call('bedrock:retina', on),
+    reopen: (on) => call('bedrock:reopen', on),
+    closeMenu: () => call('bedrock:closeMenu'),
     customise: (id, value) => call('bedrock:customise', id, value),
     folder: (kind) => call('bedrock:folder', kind),
     onState: on('bedrock:state'),
