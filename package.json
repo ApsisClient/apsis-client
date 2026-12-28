@@ -11,9 +11,7 @@
     "package": "node scripts/package-mac.js",
     "render-art": "electron scripts/render-art.js",
     "postinstall": "node scripts/fix-deps.js",
-    "release": "node scripts/release.js",
-    "release:setup": "node admin/setup.js",
-    "release:publish": "node admin/publish.js"
+    "release": "node scripts/release.js"
   },
   "devDependencies": {
     "electron": "^45.8.2",

@@ -4,7 +4,7 @@
 
 # Developing Apsis Client
 
-[Downloads](https://github.com/ApsisClient/apsis-client/releases/latest) · [Java mods](#in-game-client-built-in-mods) · [Bedrock](#bedrock-edition) · [Friends](#friends) · [Publishing](#publishing-updates)
+[Downloads](https://github.com/ApsisClient/apsis-client/releases/latest) · [Java mods](#in-game-client-built-in-mods) · [Bedrock](#bedrock-edition) · [Friends](#friends) · [Updates](#updates)
 
 <img src="images/play.png" width="800" alt="The Play page with three Minecraft profiles">
 
@@ -25,7 +25,6 @@ To just play, see the [front page](../README.md).
 | `src/` | The launcher: accounts, versions, mods, Bedrock, Friends, updates |
 | `renderer/` | The launcher's pages and the windows over the game |
 | `client-mods/` | The in-game Java mods, for Fabric and Forge |
-| `admin/` | The publish panel (only works with the token and signing key on the owner's Mac) |
 | `supabase/` | The database rules for Friends |
 | `scripts/`, `test/` | Building, releasing and testing |
 | `assets/`, `docs/` | Logo and artwork, README pictures |
@@ -41,8 +40,6 @@ First time: install [Node.js](https://nodejs.org), then run `npm install` and `n
 | `npm run package` | Build `Apsis Client.app` (arm64) and install it into `/Applications` |
 | `npm run package -- --no-install` | Build only, into `dist-app/mac-arm64/` |
 | `npm run release` | Shareable downloads in `dist-release/`: macOS `.dmg` + `.zip` (arm64), Windows 11 `Setup.exe` + portable `.zip` (x64), `SHA256SUMS.txt`. Ends with a privacy scan that fails the build if any home path, user name, e-mail address or token got in. `-- --mac` / `-- --win` builds one. |
-| `npm run release:setup -- you/repo` | One time: connects updates to your GitHub repository (see *Publishing updates*) |
-| `npm run release:publish -- patch` | Builds a new version and publishes it to your friends (`minor`, `major` or `1.2.3`; `--notes "…"`, `--mods` to rebuild the mods, `--dry-run` to only build) |
 | `npm run render-art` | Re-render the logo, icon and menu background from `assets/brand/*.svg` |
 
 Building the mods needs Temurin JDK 25 (Fabric Loom) and JDK 21 (Forge 1.8.9 tooling); Gradle comes from each project's wrapper. If `~/.gradle` is a link to a drive that isn't plugged in, the build uses `~/Library/Caches/apsis-gradle`. The app is signed ad hoc (no Apple Developer ID), so the first launch from Finder may need right-click → Open.
@@ -125,22 +122,11 @@ The **Friends** page in the launcher and the **Friends** tab in the Right-Shift 
 
 How it works: the public key only identifies the project. Row-Level Security in the database lets people change only their own profile and status, see only friends' status, and read or write messages only between two accepted friends. Accounts are anonymous (no e-mail or password) and stored encrypted on each computer, so losing the app's data means starting with a new account. Messages aren't end-to-end encrypted: as the project's owner, you can read them in the Supabase dashboard. Free projects are paused after about a week without use; one click in the dashboard wakes them up. The game itself never connects to the service or holds the sign-in (`<data>/apsis/friends.json` plus command files, like Spotify). Code: `src/friends.js`.
 
-## Publishing updates
+## Updates
 
-Copies check GitHub Releases when they open and every 6 hours, then offer **Update now** (launcher and in-game mods together). Every release is signed: a copy only installs what your key signed, even if someone got into the GitHub account.
+Copies check this repository's Releases when they open and every 6 hours, then offer **Update now** (launcher and in-game mods together). Every release is signed: a copy only installs what the project's key signed, even if someone got into the GitHub account. The key isn't in this repository. The checks are in `src/updater.js` and `src/updatefeed.js`.
 
-1. Create a **public** GitHub repository for the downloads (it can be empty apart from a README; your source doesn't have to be in it).
-2. `npm run release:setup -- you/repo` creates your signing key in the macOS Keychain and fills in `updates` in `src/config.js`.
-3. Create a [fine-grained token](https://github.com/settings/personal-access-tokens) for only that repository with **Contents: Read and write**, then store it with this command (it asks for the token):
-   `security add-generic-password -U -s "Apsis Release Publisher" -a github-token -w`
-   or put `APSIS_GITHUB_TOKEN=…` in `.env` in this folder.
-4. Build and share a copy once more. Copies made before step 2 can't update themselves.
-
-After that, use `npm run release:publish -- patch --notes "What's new"`, or **Settings → Admin Release Publisher** in your own app (it only appears while a token is on this Mac). Both raise the version, build macOS and Windows, and upload the files with a signed `latest.json`.
-
-- `admin/`, `.env` and the token are never part of shared builds; `scripts/release.js` fails if they are.
-- **Back up the signing key** (Keychain item *Apsis Release Publisher*, account `signing-key`). Without it, friends have to download the next version by hand.
-- The macOS and Windows-installer copies update in place; the Windows portable zip downloads the new zip for you to unzip.
+The macOS and Windows-installer copies update in place; the Windows portable zip downloads the new zip for you to unzip. If you make your own version, change `updates` in `src/config.js` to your own repository and key, or empty it to turn updates off.
 
 ## Launcher
 
@@ -226,7 +212,7 @@ The media shortcuts can be turned off in Settings. While they're on, they replac
 ## Notes
 
 - `-Dapsis.selftest` runs a developer self-test: screenshots of the menus, HUD, hitboxes, keybinds, Spotify and Discord tabs, world modules, AutoText typing and the new visuals in a new world, then quits. `COMPANION_DATA=test/tmp/st ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron test/t_selftest.js 1.20.1 26.4.1 1.8.9 --jobs 2` runs it for any supported versions in an isolated folder with an offline test player (your profiles and accounts aren't touched).
-- Other test scripts in `test/`: `t_updater.js` (signing, tampered updates, replacing the app), `t_friends.js` (the database's access rules in an in-memory Postgres, needs `@electric-sql/pglite`, and the real Supabase client), `t_auth.js` (sign-in persistence with a fake Keychain and Microsoft), `t_forge.js` (installs and boots Forge versions), `cdp.js` (drives a dev window over the DevTools port), `jp.sh` (javap against the game jars).
+- Other test scripts in `test/`: `t_friends.js` (the database's access rules in an in-memory Postgres, needs `@electric-sql/pglite`, and the real Supabase client), `t_auth.js` (sign-in persistence with a fake Keychain and Microsoft), `t_forge.js` (installs and boots Forge versions), `cdp.js` (drives a dev window over the DevTools port), `jp.sh` (javap against the game jars).
 - `scripts/fix-deps.js` (run on `postinstall`) and the `overrides` block in `package.json` work around two broken `@xmcl/unzip@2.2.0` publishes.
 - The app runs on Electron's bundled Node 24. Don't run the launcher modules under Node 26: its streams stall the zip library during Forge installs.
 

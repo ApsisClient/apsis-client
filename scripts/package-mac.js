@@ -21,12 +21,14 @@ run(path.join(repo, 'node_modules', '.bin', 'electron-builder'), ['--mac', 'dir'
 
 const app = path.join(repo, 'dist-app', 'mac-arm64', 'Apsis Client.app');
 if (!fs.existsSync(app)) throw new Error(`Build output missing: ${app}`);
-// This is your own copy: add the publisher panel (it stays hidden unless this Mac has your GitHub token).
+// The maintainer's own copy gets their private tools, if this folder has them.
 // scripts/release.js never does this, so copies for other people don't contain it.
 const adminOut = path.join(app, 'Contents', 'Resources', 'admin');
-fs.mkdirSync(adminOut, { recursive: true });
-for (const f of ['main.js', 'preload.js', 'panel.js', 'secrets.js']) fs.copyFileSync(path.join(repo, 'admin', f), path.join(adminOut, f));
-fs.writeFileSync(path.join(adminOut, 'root.json'), JSON.stringify({ root: repo }));
+if (fs.existsSync(path.join(repo, 'admin'))) {
+  fs.mkdirSync(adminOut, { recursive: true });
+  for (const f of ['main.js', 'preload.js', 'panel.js', 'secrets.js']) fs.copyFileSync(path.join(repo, 'admin', f), path.join(adminOut, f));
+  fs.writeFileSync(path.join(adminOut, 'root.json'), JSON.stringify({ root: repo }));
+}
 // No Developer ID here: sign ad hoc so Apple Silicon runs the modified bundle.
 run('codesign', ['--force', '--deep', '--sign', '-', app]);
 run('codesign', ['--verify', '--deep', '--strict', app]);
