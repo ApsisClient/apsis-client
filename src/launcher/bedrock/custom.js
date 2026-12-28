@@ -40,6 +40,7 @@ const MODULES = [
   { id: 'steadyFov', group: 'View', name: 'Steady FOV', text: "Sprinting and potions don't change the field of view.", set: { gfx_field_of_view_toggle: 0 } },
   { id: 'bright', group: 'View', name: 'Brighter', text: "Turns the game's brightness all the way up.", set: { gfx_gamma: 1 } },
   { id: 'lowFire', group: 'World', name: 'Low fire', text: 'Flames sit lower, so you can see while burning.' },
+  { id: 'noVignette', group: 'View', name: 'No dark edges', text: 'Removes the dark ring around the screen.', on: true },
   { id: 'noPumpkin', group: 'World', name: 'Clear pumpkin', text: 'No dark overlay when wearing a pumpkin.' },
   { id: 'clearWater', group: 'World', name: 'Clear water', text: 'See further under water.' },
   { id: 'lessFog', group: 'World', name: 'Less fog', text: 'Pushes fog to the edge of your view distance.' },

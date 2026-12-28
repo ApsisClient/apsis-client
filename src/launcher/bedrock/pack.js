@@ -186,6 +186,11 @@ const PACKS = [
   { id: 'hearts', name: 'Hearts', options: list(COLOURS), make(colour, game, put) { for (const n of heartNames) put(`textures/ui/${n}.png`, heart(game.texture('ui', n), COLOURS[colour])); } },
   { id: 'glint', name: 'Enchantment glint', options: list(COLOURS), make(colour, game, put) { for (const n of ['enchanted_item_glint', 'enchanted_actor_glint']) put(`textures/misc/${n}.png`, tint(game.texture('misc', n), COLOURS[colour])); } },
   { id: 'lowFire', name: 'Low fire', make(on, game, put) { for (const n of ['fire_0', 'fire_1']) put(`textures/blocks/${n}.png`, lowFire(game.texture('blocks', n))); } },
+  { id: 'noVignette', name: 'No dark edges', make(on, game, put) {
+    const hud = game.ui('hud_screen.json');
+    if (!hud.vignette_renderer) throw new Error('Different screen.');
+    put('ui/hud_screen.json', Buffer.from(JSON.stringify({ namespace: hud.namespace, vignette_renderer: { ignored: true } })));
+  } },
   { id: 'noPumpkin', name: 'Clear pumpkin', make: (on, game, put) => put('textures/misc/pumpkinblur.png', png.blank(16, 16)) },
   { id: 'fog', name: 'Water and fog', options: { water: 'Clear water', far: 'Less fog', both: 'Clear water and less fog' }, make: fog,
     get: (c) => (c.clearWater ? (c.lessFog ? 'both' : 'water') : c.lessFog ? 'far' : false), set: (v) => ({ clearWater: v === 'water' || v === 'both', lessFog: v === 'far' || v === 'both' }) },
